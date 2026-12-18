@@ -11,7 +11,6 @@ body:
     {
       "name": "My Build",
       "description": "A sample build",
-      "user_id": 1,
       "category_ids": [1, 2],
       "components": [
         {

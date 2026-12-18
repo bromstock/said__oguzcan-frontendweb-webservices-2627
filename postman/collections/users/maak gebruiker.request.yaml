@@ -1,6 +1,6 @@
 $kind: http-request
-name: maak gebruiker
-url: '{{base_url}}/users'
+name: registreer gebruiker
+url: '{{base_url}}/auth/sign-up/email'
 method: POST
 order: 1000
 headers:
@@ -9,7 +9,7 @@ body:
   type: json
   content: |-
     {
-      "username": "said",
+      "name": "Said",
       "email": "said@example.com",
-      "password_hash": "hashed_password_here"
+      "password": "replace-with-a-strong-password"
     }

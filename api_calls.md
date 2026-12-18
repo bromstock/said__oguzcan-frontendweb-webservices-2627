@@ -1,20 +1,26 @@
 # de api calls dat kunnen gedaan worden
 
-- GET /api/builds?search=<term>&page=1&pageSize=10: builds met minstens één component en de eigenaar; optionele `search` zoekt op buildnaam. `page` start bij 1, `pageSize` is standaard 10 en maximaal 100. Response: `{ items: [...], page, pageSize, total, totalPages }`.
-- GET /api/builds/:buildId : een build met minstens één component en de gebruiker die de build toegevoegd heeft
-- POST /api/builds: build toevoegen met minstens één component en minstens één categorie (`category_ids`)
-- PUT /api/builds/:buildId : build aanpassen
-- DELETE /api/builds/:buildId : build verwijderen
-- GET /api/builds/:buildId/components : alle components van een build ophalen
-- POST /api/builds/:buildId/components/:componentId : een component toevoegen aan een build
-- PUT /api/builds/:buildId/components/:componentId : een component van een build aanpassen
-- DELETE /api/builds/:buildId/components/:componentId : een component van een build verwijderen
+- Better Auth auth endpoints onder `/api/auth/*`: registreer met `POST /api/auth/sign-up/email` (`name`, `email`, `password`), meld aan met `POST /api/auth/sign-in/email`, meld af met `POST /api/auth/sign-out` en vraag de sessie op met `GET /api/auth/get-session`. Auth-cookies werken cross-origin met credentials vanaf `BETTER_AUTH_TRUSTED_ORIGINS`.
+- Emailverificatie en wachtwoordherstel zijn ingeschakeld. In development verschijnen de links in de serverconsole; configureer een echte mailprovider voordat `NODE_ENV=production` wordt gebruikt.
+- Google-, Apple- en Microsoft-login worden geactiveerd zodra hun client-credentials in de environment staan. Apple gebruikt een geldige, periodiek te vernieuwen client-secret-JWT. Passkeys, TOTP-2FA en API-sleutels zijn beschikbaar via Better Auth-plugins; API-sleutels kunnen in `Authorization: Bearer <key>` of `X-API-Key` worden aangeboden.
+- `POST /api/users` is vervangen door Better Auth sign-up. Build `user_id`-waarden zijn nu string-ID's van Better Auth-gebruikers.
+- Alle `/api/builds`-routes vereisen een geldige Better Auth-sessiecookie. Gewone gebruikers kunnen alleen hun eigen builds opvragen of wijzigen; een build van een andere gebruiker geeft `404`. Admins kunnen alle builds beheren. De eigenaar van een nieuwe build wordt uit de sessie gehaald; stuur geen `user_id` mee.
+- Componenten en categorieën zijn openbaar opvraagbaar. Alleen API-admins met een geldige Better Auth-sessie mogen nieuwe componenten of categorieën aanmaken. Bij componenten wordt de admin die het component aanmaakt als `created_by` opgeslagen; bestaande componenten blijven zonder eigenaar (`created_by = NULL`). Er zijn geen update- of verwijderroutes voor componenten of categorieën.
+- Nieuwe gebruikers krijgen automatisch de rol `user`; de rol kan niet via registratie of profielupdates worden ingesteld. Om een admin toe te kennen, maak je eerst diens account aan en verifieer je het e-mailadres. Een databasebeheerder kan daarna de rol instellen met `UPDATE users SET role = 'admin' WHERE email = 'admin@example.com';`. Gebruik voor browserverzoeken `credentials: 'include'`.
+- GET /api/builds?search=<term>&page=1&pageSize=10: de eigen builds met minstens één component en de eigenaar; optionele `search` zoekt op buildnaam. `page` start bij 1, `pageSize` is standaard 10 en maximaal 100. Response: `{ items: [...], page, pageSize, total, totalPages }`.
+- GET /api/builds/:buildId : een eigen build met minstens één component en de gebruiker die de build toegevoegd heeft
+- POST /api/builds: een build aanmaken met minstens één component en minstens één categorie (`category_ids`); `user_id` wordt bepaald door de sessie
+- PUT /api/builds/:buildId : een eigen build aanpassen
+- DELETE /api/builds/:buildId : een eigen build verwijderen
+- GET /api/builds/:buildId/components : alle components van een eigen build ophalen
+- POST /api/builds/:buildId/components/:componentId : een component toevoegen aan een eigen build
+- PUT /api/builds/:buildId/components/:componentId : een component van een eigen build aanpassen
+- DELETE /api/builds/:buildId/components/:componentId : een component van een eigen build verwijderen
 - GET /api/components?search=<term>&page=1&pageSize=10 : components opvragen; optionele `search` zoekt op naam, fabrikant en form factor. `page` start bij 1, `pageSize` is standaard 10 en maximaal 100. Response: `{ items: [...], page, pageSize, total, totalPages }`.
 - GET /api/components/:componentId : een component opvragen
-- POST /api/components: een component toevoegen
+- POST /api/components: een component toevoegen (admin-sessie vereist; `created_by` wordt automatisch bepaald)
 - GET /api/categories?search=<term>&page=1&pageSize=10 : categorieën opvragen; `search` is optioneel en zoekt op categorienaam. `page` start bij 1, `pageSize` is standaard 10 en maximaal 100. Response: `{ items: [...], page, pageSize, total, totalPages }` (elke categorie bevat haar componenten).
-- POST /api/categories: een categorie toevoegen
+- POST /api/categories: een categorie toevoegen (admin-sessie vereist)
 - GET /api/categories/:categoriesId/components : alle componenten uit dezelfde categorie opvragen
-- GET /api/builds/:buildId/categories : builds ophalen die minstens één categorie delen met de opgegeven build.
-- POST /api/users: een gebruiker toevoegen
-- GET /api/users/me/builds: user's builds opvragen (nog niet geïmplementeerd; vereist authenticatie)
+- GET /api/builds/:buildId/categories : eigen builds ophalen die minstens één categorie delen met de opgegeven eigen build.
+- GET /api/users/me/builds: user's builds opvragen (nog niet geïmplementeerd)

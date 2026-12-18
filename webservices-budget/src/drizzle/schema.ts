@@ -10,20 +10,17 @@ import {
   uniqueIndex,
   varchar,
 } from 'drizzle-orm/mysql-core';
+import {
+  account,
+  apikey,
+  passkey,
+  session,
+  twoFactor,
+  users,
+  verification,
+} from './auth-schema';
 
-export const users = mysqlTable(
-  'users',
-  {
-    user_id: int().autoincrement().primaryKey(),
-    username: varchar({ length: 100 }).notNull(),
-    email: varchar({ length: 255 }).notNull(),
-    password_hash: varchar({ length: 255 }).notNull(),
-  },
-  (table) => [
-    uniqueIndex('users_username_unique').on(table.username),
-    uniqueIndex('users_email_unique').on(table.email),
-  ],
-);
+export { account, apikey, passkey, session, twoFactor, users, verification };
 
 export const categories = mysqlTable(
   'categories',
@@ -52,12 +49,18 @@ export const components = mysqlTable(
     detail: text(),
     price: decimal({ precision: 10, scale: 2, mode: 'number' }),
     category_id: int(),
+    created_by: varchar({ length: 36 }),
   },
   (table) => [
     foreignKey({
       columns: [table.category_id],
       foreignColumns: [categories.category_id],
       name: 'components_category_id_categories_category_id_fk',
+    }).onDelete('set null'),
+    foreignKey({
+      columns: [table.created_by],
+      foreignColumns: [users.id],
+      name: 'components_created_by_users_id_fk',
     }).onDelete('set null'),
   ],
 );
@@ -68,13 +71,13 @@ export const builds = mysqlTable(
     build_id: int().autoincrement().primaryKey(),
     name: varchar({ length: 150 }).notNull(),
     description: text(),
-    user_id: int().notNull(),
+    user_id: varchar({ length: 36 }).notNull(),
   },
   (table) => [
     foreignKey({
       columns: [table.user_id],
-      foreignColumns: [users.user_id],
-      name: 'builds_user_id_users_user_id_fk',
+      foreignColumns: [users.id],
+      name: 'builds_user_id_users_id_fk',
     }).onDelete('cascade'),
   ],
 );
@@ -134,7 +137,7 @@ export const relations = defineRelations(
   (r) => ({
     users: {
       builds: r.many.builds({
-        from: r.users.user_id,
+        from: r.users.id,
         to: r.builds.user_id,
       }),
     },
@@ -149,11 +152,16 @@ export const relations = defineRelations(
         from: r.components.category_id,
         to: r.categories.category_id,
       }),
+      createdBy: r.one.users({
+        from: r.components.created_by,
+        to: r.users.id,
+        optional: true,
+      }),
     },
     builds: {
       user: r.one.users({
         from: r.builds.user_id,
-        to: r.users.user_id,
+        to: r.users.id,
         optional: false,
       }),
       categories: r.many.categories({

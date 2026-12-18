@@ -1,0 +1,2 @@
+ALTER TABLE `components` ADD `created_by` varchar(36);--> statement-breakpoint
+ALTER TABLE `components` ADD CONSTRAINT `components_created_by_users_id_fk` FOREIGN KEY (`created_by`) REFERENCES `users`(`id`) ON DELETE SET NULL;

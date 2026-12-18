@@ -3,7 +3,7 @@ import type { builds, categories, components, users } from '../drizzle/schema';
 import { PaginationMetaDto } from '../common/pagination-meta.dto';
 
 export type BuildListItemDto = InferSelectModel<typeof builds> & {
-  user: Pick<InferSelectModel<typeof users>, 'user_id' | 'username' | 'email'>;
+  user: Pick<InferSelectModel<typeof users>, 'id' | 'name' | 'email'>;
   categories: InferSelectModel<typeof categories>[];
   components: (InferSelectModel<typeof components> & { quantity: number })[];
 };

@@ -14,7 +14,6 @@ import {
   builds,
   categories,
   components,
-  users,
 } from '../drizzle/schema';
 import { CreateBuildDto } from './create-build.dto';
 import { UpdateBuildDto } from './update-build.dto';
@@ -25,16 +24,25 @@ import { BuildQueryDto } from './buildQuery.dto';
 export class BuildsService {
   constructor(private readonly database: DrizzleService) {}
 
-  async findAll(query: BuildQueryDto): Promise<BuildListResponseDto> {
+  async findAll(
+    query: BuildQueryDto,
+    userId: string,
+    isAdmin = false,
+  ): Promise<BuildListResponseDto> {
     const search = normalizeSearch(query.search);
     const pagination = parsePagination(query);
     const searchPattern = search ? `%${search}%` : undefined;
     const [items, countRows] = await Promise.all([
-      this.loadBuilds(undefined, search, pagination),
+      this.loadBuilds(userId, undefined, search, pagination, isAdmin),
       this.database.db
         .select({ total: count() })
         .from(builds)
-        .where(searchPattern ? like(builds.name, searchPattern) : undefined),
+        .where(
+          and(
+            isAdmin ? undefined : eq(builds.user_id, userId),
+            searchPattern ? like(builds.name, searchPattern) : undefined,
+          ),
+        ),
     ]);
     const total = countRows[0].total;
     return {
@@ -46,15 +54,21 @@ export class BuildsService {
     };
   }
 
-  async findOne(buildId: number) {
-    const [build] = await this.loadBuilds([buildId]);
+  async findOne(buildId: number, userId: string, isAdmin = false) {
+    const [build] = await this.loadBuilds(
+      userId,
+      [buildId],
+      '',
+      undefined,
+      isAdmin,
+    );
     if (!build) {
       throw new NotFoundException('Build not found');
     }
     return build;
   }
 
-  async create(dto: CreateBuildDto) {
+  async create(dto: CreateBuildDto, userId: string) {
     if (!dto || typeof dto.name !== 'string' || dto.name.trim().length === 0) {
       throw new BadRequestException('Build name is required');
     }
@@ -64,18 +78,7 @@ export class BuildsService {
     if (!Array.isArray(dto.components) || dto.components.length === 0) {
       throw new BadRequestException('A build must have at least one component');
     }
-    if (!Number.isInteger(dto.user_id) || dto.user_id < 1) {
-      throw new BadRequestException('A valid user_id is required');
-    }
     this.validateCategoryIds(dto.category_ids);
-    // valideer de user_id en categorieën
-    const [user] = await this.database.db
-      .select({ user_id: users.user_id })
-      .from(users)
-      .where(eq(users.user_id, dto.user_id));
-    if (!user) {
-      throw new BadRequestException('The specified user does not exist');
-    }
     await this.requireCategories(dto.category_ids);
 
     // valideer de componenten en hun hoeveelheden
@@ -108,7 +111,7 @@ export class BuildsService {
         .values({
           name: dto.name,
           description: dto.description,
-          user_id: dto.user_id,
+          user_id: userId,
         })
         .$returningId();
       await transaction.insert(buildCategories).values(
@@ -127,11 +130,16 @@ export class BuildsService {
       return inserted.build_id;
     });
 
-    return this.findOne(buildId);
+    return this.findOne(buildId, userId);
   }
 
-  async update(buildId: number, dto: UpdateBuildDto) {
-    await this.findOne(buildId);
+  async update(
+    buildId: number,
+    dto: UpdateBuildDto,
+    userId: string,
+    isAdmin = false,
+  ) {
+    await this.findOne(buildId, userId, isAdmin);
     if (!dto || typeof dto !== 'object') {
       throw new BadRequestException('A request body is required');
     }
@@ -156,7 +164,12 @@ export class BuildsService {
           await transaction
             .update(builds)
             .set(buildFields)
-            .where(eq(builds.build_id, buildId));
+            .where(
+              and(
+                eq(builds.build_id, buildId),
+                isAdmin ? undefined : eq(builds.user_id, userId),
+              ),
+            );
         }
         if (categoryIds !== undefined) {
           await transaction
@@ -171,16 +184,27 @@ export class BuildsService {
         }
       });
     }
-    return this.findOne(buildId);
+    return this.findOne(buildId, userId, isAdmin);
   }
 
-  async remove(buildId: number) {
-    await this.findOne(buildId);
-    await this.database.db.delete(builds).where(eq(builds.build_id, buildId));
+  async remove(buildId: number, userId: string, isAdmin = false) {
+    await this.findOne(buildId, userId, isAdmin);
+    await this.database.db
+      .delete(builds)
+      .where(
+        and(
+          eq(builds.build_id, buildId),
+          isAdmin ? undefined : eq(builds.user_id, userId),
+        ),
+      );
   }
 
-  async findComponents(buildId: number) {
-    await this.findOne(buildId);
+  async findComponents(
+    buildId: number,
+    userId: string,
+    isAdmin = false,
+  ) {
+    await this.findOne(buildId, userId, isAdmin);
     const rows = await this.database.db.query.buildComponents.findMany({
       where: { build_id: { eq: buildId } },
       with: { component: true },
@@ -191,8 +215,14 @@ export class BuildsService {
     }));
   }
 
-  async addComponent(buildId: number, componentId: number, quantity: unknown) {
-    await this.findOne(buildId);
+  async addComponent(
+    buildId: number,
+    componentId: number,
+    quantity: unknown,
+    userId: string,
+    isAdmin = false,
+  ) {
+    await this.findOne(buildId, userId, isAdmin);
     await this.requireComponent(componentId);
     this.validateQuantity(quantity);
 
@@ -214,15 +244,17 @@ export class BuildsService {
       component_id: componentId,
       quantity,
     });
-    return this.findComponents(buildId);
+    return this.findComponents(buildId, userId, isAdmin);
   }
 
   async updateComponent(
     buildId: number,
     componentId: number,
     dto: UpdateBuildComponentDto | undefined,
+    userId: string,
+    isAdmin = false,
   ) {
-    await this.findOne(buildId);
+    await this.findOne(buildId, userId, isAdmin);
     await this.requireComponent(componentId);
     if (!dto || typeof dto !== 'object') {
       throw new BadRequestException('A request body is required');
@@ -264,8 +296,13 @@ export class BuildsService {
     return { ...updated.component, quantity: updated.quantity };
   }
 
-  async removeComponent(buildId: number, componentId: number) {
-    await this.findOne(buildId);
+  async removeComponent(
+    buildId: number,
+    componentId: number,
+    userId: string,
+    isAdmin = false,
+  ) {
+    await this.findOne(buildId, userId, isAdmin);
     const entries = await this.database.db
       .select({ component_id: buildComponents.component_id })
       .from(buildComponents)
@@ -287,8 +324,12 @@ export class BuildsService {
       );
   }
 
-  async findRelatedBuilds(buildId: number) {
-    const build = await this.findOne(buildId);
+  async findRelatedBuilds(
+    buildId: number,
+    userId: string,
+    isAdmin = false,
+  ) {
+    const build = await this.findOne(buildId, userId, isAdmin);
     const categoryIds = build.categories.map(({ category_id }) => category_id);
     if (categoryIds.length === 0) {
       return [];
@@ -304,7 +345,13 @@ export class BuildsService {
         ),
       );
 
-    return this.loadBuilds(related.map(({ build_id }) => build_id));
+    return this.loadBuilds(
+      userId,
+      related.map(({ build_id }) => build_id),
+      '',
+      undefined,
+      isAdmin,
+    );
   }
 
   private async requireComponent(componentId: number) {
@@ -363,29 +410,23 @@ export class BuildsService {
   }
 
   private async loadBuilds(
+    userId: string,
     buildIds?: number[],
     search = '',
     pagination?: Pagination,
+    isAdmin = false,
   ) {
     if (buildIds?.length === 0) {
       return [];
     }
     const normalizedSearch = search.trim();
-    const where =
-      buildIds && normalizedSearch
-        ? {
-            AND: [
-              { build_id: { in: buildIds } },
-              { name: { like: `%${normalizedSearch}%` } },
-            ],
-          }
-        : buildIds
-          ? { build_id: { in: buildIds } }
-          : normalizedSearch
-            ? { name: { like: `%${normalizedSearch}%` } }
-            : undefined;
+    const where = {
+      ...(!isAdmin ? { user_id: { eq: userId } } : {}),
+      ...(buildIds ? { build_id: { in: buildIds } } : {}),
+      ...(normalizedSearch ? { name: { like: `%${normalizedSearch}%` } } : {}),
+    };
     const buildRows = await this.database.db.query.builds.findMany({
-      ...(where ? { where } : {}),
+      ...(Object.keys(where).length > 0 ? { where } : {}),
       orderBy: { build_id: 'asc' },
       ...(pagination
         ? { limit: pagination.pageSize, offset: pagination.offset }
@@ -393,8 +434,8 @@ export class BuildsService {
       with: {
         user: {
           columns: {
-            user_id: true,
-            username: true,
+            id: true,
+            name: true,
             email: true,
           },
         },

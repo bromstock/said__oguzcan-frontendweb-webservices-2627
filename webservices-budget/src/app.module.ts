@@ -4,18 +4,18 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { HealthController } from './health/health.controller';
 import { BuildsModule } from './builds/builds.module';
-import { UsersModule } from './users/users.module';
 import { ComponentsModule } from './components/components.module';
 import { CategoriesModule } from './categories/categories.module';
 import configuration from './config/configuration';
 import { DrizzleModule } from './drizzle/drizzle.module';
+import { AuthModule } from './auth/auth.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, load: [configuration] }),
     DrizzleModule,
+    AuthModule,
     BuildsModule,
-    UsersModule,
     ComponentsModule,
     CategoriesModule,
   ],

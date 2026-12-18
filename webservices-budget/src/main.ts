@@ -1,9 +1,10 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { configureHttpApplication } from './auth/configure-http';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-  app.setGlobalPrefix('api');
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
+  configureHttpApplication(app);
   app.enableShutdownHooks();
   await app.listen(process.env.PORT ?? 3000);
 }

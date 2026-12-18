@@ -71,7 +71,7 @@ export class ComponentsService {
     return component;
   }
 
-  async create(dto: CreateComponentDto) {
+  async create(dto: CreateComponentDto, userId: string) {
     if (!dto || typeof dto !== 'object') {
       throw new BadRequestException('A request body is required');
     }
@@ -125,7 +125,22 @@ export class ComponentsService {
 
     const [inserted] = await this.database.db
       .insert(components)
-      .values(dto)
+      .values({
+        name: dto.name,
+        manufacturer: dto.manufacturer,
+        form_factor: dto.form_factor,
+        tdp_watts: dto.tdp_watts,
+        storage: dto.storage,
+        ram: dto.ram,
+        speed: dto.speed,
+        case_volume: dto.case_volume,
+        noise_level_db: dto.noise_level_db,
+        description: dto.description,
+        detail: dto.detail,
+        price: dto.price,
+        category_id: dto.category_id,
+        created_by: userId,
+      })
       .$returningId();
     return this.findOne(inserted.component_id);
   }

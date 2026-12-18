@@ -8,7 +8,10 @@ import {
   ParseIntPipe,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { AdminGuard } from '../auth/admin.guard';
+import { SessionAuthGuard } from '../auth/session-auth.guard';
 import { CreateCategoryDto } from './create-category.dto';
 import { CategoriesService } from './categories.service';
 import { CategoryQueryDto } from './categoryQuery.dto';
@@ -33,6 +36,7 @@ export class CategoriesController {
   }
 
   @Post()
+  @UseGuards(SessionAuthGuard, AdminGuard)
   @HttpCode(HttpStatus.CREATED)
   createCategory(@Body() body: CreateCategoryDto) {
     return this.categoriesService.create(body);
