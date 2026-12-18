@@ -1,10 +1,11 @@
 $kind: http-request
 name: pas build aan
-url: '{{base_url}}/builds/1'
+description: Pas een build aan. Alle velden zijn optioneel.
+url: '{{base_url}}/builds/:buildId'
 method: PUT
-order: 4000
 headers:
   Content-Type: application/json
+  Cookie: '{{session_cookie}}'
 pathVariables:
   - key: buildId
     value: '1'
@@ -12,7 +13,8 @@ body:
   type: json
   content: |-
     {
-      "name": "Updated Build Name",
-      "description": "Updated description",
-      "category_ids": [1, 2]
+      "name": "Gaming PC v2",
+      "description": "Aangepaste build",
+      "category_ids": [1]
     }
+order: 6000

@@ -1,0 +1,15 @@
+$kind: http-request
+name: verwijder gebruiker
+description: Verwijder de ingelogde gebruiker (POST /api/auth/delete-user). LET OP - dit endpoint is nu niet actief in auth.service.ts. Zet user.deleteUser.enabled op true in de Better Auth opties, anders krijg je 404.
+url: '{{base_url}}/auth/delete-user'
+method: POST
+headers:
+  Content-Type: application/json
+  Cookie: '{{session_cookie}}'
+body:
+  type: json
+  content: |-
+    {
+      "password": "replace-with-a-strong-password"
+    }
+order: 5000

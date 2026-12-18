@@ -1,8 +1,11 @@
 $kind: http-request
 name: gerelateerde builds per categorie
-url: '{{base_url}}/builds/1/categories'
+description: Vind builds met dezelfde categorieën als de opgegeven build.
+url: '{{base_url}}/builds/:buildId/categories'
 method: GET
-order: 10000
+headers:
+  Cookie: '{{session_cookie}}'
 pathVariables:
   - key: buildId
     value: '1'
+order: 4000

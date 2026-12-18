@@ -1,8 +1,9 @@
 $kind: http-request
 name: een component
-url: '{{base_url}}/components/1'
+description: Haal één component op via ID (publiek).
+url: '{{base_url}}/components/:componentId'
 method: GET
-order: 2000
 pathVariables:
   - key: componentId
     value: '1'
+order: 2000

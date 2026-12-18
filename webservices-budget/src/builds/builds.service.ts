@@ -20,6 +20,12 @@ import { UpdateBuildDto } from './update-build.dto';
 import { BuildListResponseDto } from './buildListResponse.dto';
 import { BuildQueryDto } from './buildQuery.dto';
 
+const allowedBuildUpdateFields: ReadonlySet<string> = new Set([
+  'name',
+  'description',
+  'category_ids',
+]);
+
 @Injectable()
 export class BuildsService {
   constructor(private readonly database: DrizzleService) {}
@@ -95,7 +101,6 @@ export class BuildsService {
           'Each component entry must have a valid component_id',
         );
       }
-      await this.requireComponent(component.component_id);
       this.validateQuantity(component.quantity);
       if (componentIds.has(component.component_id)) {
         throw new BadRequestException(
@@ -104,6 +109,7 @@ export class BuildsService {
       }
       componentIds.add(component.component_id);
     }
+    await this.requireComponents([...componentIds]);
     // valideer dat de componenten uniek zijn binnen de build
     const buildId = await this.database.db.transaction(async (transaction) => {
       const [inserted] = await transaction
@@ -143,6 +149,14 @@ export class BuildsService {
     if (!dto || typeof dto !== 'object') {
       throw new BadRequestException('A request body is required');
     }
+    if (Array.isArray(dto)) {
+      throw new BadRequestException('The request body must be an object');
+    }
+    if (
+      Object.keys(dto).some((field) => !allowedBuildUpdateFields.has(field))
+    ) {
+      throw new BadRequestException('The request contains unsupported fields');
+    }
     if (
       dto.name !== undefined &&
       (typeof dto.name !== 'string' || dto.name.trim().length === 0)
@@ -152,7 +166,14 @@ export class BuildsService {
     if (dto.description !== undefined && typeof dto.description !== 'string') {
       throw new BadRequestException('Build description must be a string');
     }
-    const { category_ids: categoryIds, ...buildFields } = dto;
+    const categoryIds = dto.category_ids;
+    const buildFields: Pick<UpdateBuildDto, 'name' | 'description'> = {};
+    if (dto.name !== undefined) {
+      buildFields.name = dto.name;
+    }
+    if (dto.description !== undefined) {
+      buildFields.description = dto.description;
+    }
     if (categoryIds !== undefined) {
       this.validateCategoryIds(categoryIds);
       await this.requireCategories(categoryIds);
@@ -363,6 +384,18 @@ export class BuildsService {
       throw new NotFoundException('Component not found');
     }
     return component;
+  }
+
+  private async requireComponents(componentIds: number[]) {
+    const existingComponents = await this.database.db
+      .select({ component_id: components.component_id })
+      .from(components)
+      .where(inArray(components.component_id, componentIds));
+    if (existingComponents.length !== componentIds.length) {
+      throw new BadRequestException(
+        'One or more specified components do not exist',
+      );
+    }
   }
 
   private validateCategoryIds(

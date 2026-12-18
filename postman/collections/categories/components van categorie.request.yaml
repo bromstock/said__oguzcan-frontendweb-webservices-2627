@@ -1,8 +1,9 @@
 $kind: http-request
 name: components van categorie
-url: '{{base_url}}/categories/1/components'
+description: Lijst van de components in een categorie (publiek).
+url: '{{base_url}}/categories/:categoriesId/components'
 method: GET
-order: 2000
 pathVariables:
   - key: categoriesId
     value: '1'
+order: 2000

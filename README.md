@@ -12,48 +12,68 @@
 
 ## Vereisten
 
-> Vul de vereisten eventueel aan
+Voor de Docker-opstart heb je [Docker Desktop](https://www.docker.com/products/docker-desktop/) met Docker Compose nodig. Voor ontwikkeling buiten Docker heb je ook [Node.js](https://nodejs.org) en [pnpm](https://pnpm.io) nodig.
 
-Ik verwacht dat volgende software reeds geïnstalleerd is:
+## Back-end lokaal ontwikkelen
 
-- [NodeJS](https://nodejs.org)
-- [pnpm](https://pnpm.io)
-- [MySQL Community Server](https://dev.mysql.com/downloads/mysql/)
+Maak `webservices-budget/.env` aan op basis van `webservices-budget/.env.example`, vul de database- en Better Auth-waarden in en voer vanuit `webservices-budget` uit:
 
-> Je kan ook een aparte README per project (in de respectievelijke map) voorzien. Verwijs er dan hier naar.
+```powershell
+pnpm install
+pnpm run start:dev
+```
 
-## Front-end
-
-
-## Opstarten
-
-> Schrijf hier hoe we de applicatie starten (.env bestanden aanmaken, commando's om uit te voeren...)
-
+Dit start MySQL in Docker, voert de migraties en seed uit en start de NestJS API lokaal.
 
 ## Testen
 
-> Schrijf hier hoe we de testen uitvoeren (.env bestanden aanmaken, commando's om uit te voeren...)
+Voer vanuit `webservices-budget` uit:
+
+```powershell
+pnpm test
+pnpm run test:e2e
+```
 
 ## Docker
 
-> Schrijf hier hoe we de applicatie starten/stoppen in Docker (commando's om uit te voeren...)
+Maak `webservices-budget/.env` aan vanuit `.env.example`. Gebruik sterke, lokale waarden voor `BETTER_AUTH_SECRET` en `DB_ROOT_PASSWORD` en stel `DB_NAME`, `DB_USER` en `DB_PASSWORD` in. Start daarna vanuit de repository-root:
 
-## Back-end
+```powershell
+docker compose --env-file webservices-budget/.env up --build -d
+```
 
-## Opstarten
+Compose start MySQL, wacht tot de database gezond is, voert de Drizzle-migraties uit en start daarna de API-container. `DB_HOST` wordt binnen Docker automatisch `db`; de waarde `localhost` uit `.env` blijft bruikbaar voor lokaal ontwikkelen.
 
-> Schrijf hier hoe we de applicatie starten (.env bestanden aanmaken, commando's om uit te voeren...)
-# deployment
-- Je start de nodige software om docker container uit te voeren (Docker desktop)
-- Vul het env.example bestand in /webservices-builder/env.example in met de nodige mysql database info om te starten en hernoem het naar .env
-- In de terminal voer je het commando "pnpm install --prod --frozen-lockfile" uit in de root van het nestjs project /webservices-budget
-- 
-# development
+De API is bereikbaar op `http://localhost:3000/api`; Swagger UI staat op `http://localhost:3000/api/docs`. Volg de logs met `docker compose logs -f api`. Stop de containers met `docker compose down`; dit behoudt de database in het Docker-volume. `docker compose down -v` verwijdert ook dat volume en alle databasegegevens.
 
-## Testen
+De meegeleverde configuratie is bedoeld voor lokale ontwikkeling. Stel voor een echte productieomgeving onder meer `BETTER_AUTH_URL`, `BETTER_AUTH_TRUSTED_ORIGINS` en een echte e-mailprovider in.
 
-> Schrijf hier hoe we de testen uitvoeren (.env bestanden aanmaken, commando's om uit te voeren...)
+## Deployen met de gepubliceerde Docker-image
 
-## Docker
+Voor een remote host zonder repository is het zelfstandige pakket in `docker_image_files/` bedoeld. Kopieer die volledige map vanaf je lokale computer naar de home directory van de host, bijvoorbeeld vanuit PowerShell:
 
-> Schrijf hier hoe we de applicatie starten/stoppen in Docker (commando's om uit te voeren...)
+```powershell
+scp -r .\docker_image_files gebruiker@server:~
+```
+
+Maak vervolgens op de remote host het env-bestand aan en vul de waarden in:
+
+```bash
+cd ~/docker_image_files
+cp .env.example .env
+nano .env
+```
+
+Gebruik een unieke `BETTER_AUTH_SECRET` van minstens 32 tekens, stel `BETTER_AUTH_URL` en `BETTER_AUTH_TRUSTED_ORIGINS` in op de echte adressen en vervang de databasevoorbeeldwaarden door sterke, eigen waarden. Houd `.env` privé en commit of deel het niet.
+
+Haal de images op en start daarna de services:
+
+```bash
+sudo docker compose pull
+sudo docker compose up -d
+sudo docker compose logs -f api
+```
+
+Compose haalt `s4ye/pcbuilder-api:latest`, `s4ye/pcbuilder-migrate:latest` en `mysql:8.0` op. Het leest `.env` automatisch uit dezelfde map; de API en migratieservice krijgen de waarden via `env_file`. Binnen het Docker-netwerk wordt `DB_HOST` ingesteld op `db`. MySQL is niet rechtstreeks naar het publieke netwerk gepubliceerd. De databasegegevens blijven in een Docker-volume bewaard.
+
+Na `docker compose pull` voert `docker compose up -d` de migratie-image uit nadat MySQL gezond is. De API start pas als de migratie succesvol is afgerond. De migratiecontainer stopt daarna; alleen de API en MySQL blijven draaien. `docker compose down -v` verwijdert het databasevolume en alle opgeslagen databasegegevens.

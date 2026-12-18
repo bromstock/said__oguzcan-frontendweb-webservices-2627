@@ -1,25 +1,23 @@
 $kind: http-request
 name: maak component
+description: Maak een component aan (201 Created). Enkel voor admins, sessiecookie vereist. Alle velden zijn optioneel volgens de DTO.
 url: '{{base_url}}/components'
 method: POST
-order: 3000
 headers:
   Content-Type: application/json
+  Cookie: '{{session_cookie}}'
 body:
   type: json
   content: |-
     {
-      "name": "RTX 4090",
-      "manufacturer": "NVIDIA",
-      "form_factor": "ATX",
-      "tdp_watts": 450,
-      "storage": null,
-      "ram": null,
-      "speed": null,
-      "case_volume": null,
-      "noise_level_db": 40,
-      "description": "High-end GPU",
-      "detail": "16384 CUDA cores",
-      "price": 1599.99,
+      "name": "AMD Ryzen 5 7600X",
+      "manufacturer": "AMD",
+      "form_factor": "AM5",
+      "tdp_watts": 105,
+      "speed": 4.7,
+      "description": "6-core processor",
+      "detail": "6 cores / 12 threads, 4.7 GHz base",
+      "price": 249.99,
       "category_id": 1
     }
+order: 3000

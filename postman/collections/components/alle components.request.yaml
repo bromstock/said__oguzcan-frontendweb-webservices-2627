@@ -1,5 +1,11 @@
 $kind: http-request
 name: alle components
-url: '{{base_url}}/components'
+description: Lijst van components (publiek). Ondersteunt page, pageSize en search.
+url: '{{base_url}}/components?page=1&pageSize=10'
 method: GET
+queryParams:
+  - key: page
+    value: '1'
+  - key: pageSize
+    value: '10'
 order: 1000

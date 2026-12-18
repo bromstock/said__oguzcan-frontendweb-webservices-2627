@@ -1,0 +1,15 @@
+$kind: http-request
+name: pas gebruiker aan
+description: Pas de ingelogde gebruiker aan (POST /api/auth/update-user). De rol kan niet aangepast worden (input false).
+url: '{{base_url}}/auth/update-user'
+method: POST
+headers:
+  Content-Type: application/json
+  Cookie: '{{session_cookie}}'
+body:
+  type: json
+  content: |-
+    {
+      "name": "Said Nieuw"
+    }
+order: 4000

@@ -36,6 +36,15 @@ $ pnpm approve-builds
 
 ```
 
+## API-documentatie
+
+Start de API in een niet-productieomgeving en open Swagger UI op
+`http://localhost:3000/api/docs`. De OpenAPI-specificatie staat op
+`http://localhost:3000/api/docs-json`. Beveiligde routes gebruiken de Better
+Auth-sessiecookie. Swagger-documentatie is bewust uitgeschakeld in productie.
+De Better Auth-endpoints hebben in niet-productieomgevingen een aparte
+OpenAPI-referentie op `http://localhost:3000/api/auth/reference`.
+
 ## Database
 
 The API uses MySQL through Drizzle ORM. Copy `.env.example` to `.env` before

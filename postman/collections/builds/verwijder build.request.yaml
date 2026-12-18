@@ -1,8 +1,11 @@
 $kind: http-request
 name: verwijder build
-url: '{{base_url}}/builds/1'
+description: Verwijder een build (204 No Content).
+url: '{{base_url}}/builds/:buildId'
 method: DELETE
-order: 5000
+headers:
+  Cookie: '{{session_cookie}}'
 pathVariables:
   - key: buildId
     value: '1'
+order: 7000

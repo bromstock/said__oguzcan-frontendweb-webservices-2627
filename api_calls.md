@@ -1,6 +1,9 @@
 # de api calls dat kunnen gedaan worden
 
 - Better Auth auth endpoints onder `/api/auth/*`: registreer met `POST /api/auth/sign-up/email` (`name`, `email`, `password`), meld aan met `POST /api/auth/sign-in/email`, meld af met `POST /api/auth/sign-out` en vraag de sessie op met `GET /api/auth/get-session`. Auth-cookies werken cross-origin met credentials vanaf `BETTER_AUTH_TRUSTED_ORIGINS`.
+- `DELETE /api/users/me`: verwijder het eigen account. Vereist een geldige sessie en een recent aangemelde sessie of het huidige wachtwoord. De laatste admin kan het eigen account niet verwijderen.
+- `DELETE /api/users/:userId`: verwijder een ander account (admin-sessie vereist). De admin kan zichzelf niet via deze route verwijderen; de laatste admin kan niet worden verwijderd.
+- Better Auth biedt daarnaast `POST /api/auth/delete-user` voor zelfverwijdering; dezelfde wachtwoord-/sessiecontrole en bescherming van de laatste admin gelden.
 - Emailverificatie en wachtwoordherstel zijn ingeschakeld. In development verschijnen de links in de serverconsole; configureer een echte mailprovider voordat `NODE_ENV=production` wordt gebruikt.
 - Google-, Apple- en Microsoft-login worden geactiveerd zodra hun client-credentials in de environment staan. Apple gebruikt een geldige, periodiek te vernieuwen client-secret-JWT. Passkeys, TOTP-2FA en API-sleutels zijn beschikbaar via Better Auth-plugins; API-sleutels kunnen in `Authorization: Bearer <key>` of `X-API-Key` worden aangeboden.
 - `POST /api/users` is vervangen door Better Auth sign-up. Build `user_id`-waarden zijn nu string-ID's van Better Auth-gebruikers.

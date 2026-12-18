@@ -12,6 +12,23 @@ import { CategoryQueryDto } from './categoryQuery.dto';
 import { CategoryListResponseDto } from './categoryListResponse.dto';
 import { normalizeSearch, parsePagination } from '../common/pagination';
 
+function isDuplicateEntryError(error: unknown): boolean {
+  const seen = new Set<object>();
+  let current = error;
+  while (
+    typeof current === 'object' &&
+    current !== null &&
+    !seen.has(current)
+  ) {
+    seen.add(current);
+    if ('code' in current && current.code === 'ER_DUP_ENTRY') {
+      return true;
+    }
+    current = 'cause' in current ? current.cause : undefined;
+  }
+  return false;
+}
+
 @Injectable()
 export class CategoriesService {
   constructor(private readonly database: DrizzleService) {}
@@ -40,12 +57,7 @@ export class CategoriesService {
         .values({ name, description: dto.description })
         .$returningId();
     } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        error.code === 'ER_DUP_ENTRY'
-      ) {
+      if (isDuplicateEntryError(error)) {
         throw new ConflictException(
           'A category with this name already exists',
         );

@@ -1,10 +1,13 @@
 $kind: http-request
 name: verwijder component van build
-url: '{{base_url}}/builds/1/components/1'
+description: Verwijder een component uit een build (204 No Content).
+url: '{{base_url}}/builds/:buildId/components/:componentId'
 method: DELETE
-order: 9000
+headers:
+  Cookie: '{{session_cookie}}'
 pathVariables:
   - key: buildId
     value: '1'
   - key: componentId
     value: '1'
+order: 10000

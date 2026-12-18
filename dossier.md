@@ -59,16 +59,21 @@
 
 ## 🚀 Extra technologieën
 
-> **Instructie:** Beschrijf welke extra technologieën je hebt gebruikt. Vermeld waarom je deze hebt gekozen.
+better-auth geimplementeerd voor het inloggen.
 
-### Front-end Web Development
 
-- <LINK_NAAR_NPM_PACKAGE>
-  - [Reden van keuze]
-- ...
 
 ### Web Services
 
+- "@better-auth/api-key": "1.7.30",
+  -
+"@better-auth/drizzle-adapter": "1.7.30",
+"@better-auth/passkey": "1.7.30",
+"better-auth": "1.7.30",
+"dotenv": "^18.0.10",
+"drizzle-orm": "1.0.0-rc.5",
+"express": "5.1.0",
+"mysql2": "^3.24.6",
 - <LINK_NAAR_NPM_PACKAGE>
   - [Reden van keuze]
 - ...

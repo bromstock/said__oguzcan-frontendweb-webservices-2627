@@ -6,16 +6,60 @@ services:
     volumes:
       - db_data:/var/lib/mysql
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
-      MYSQL_DATABASE: ${DB_NAME:-pcbuilder}
-      MYSQL_USER: ${DB_USER:-devusr}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-devpwd}
+      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:-${DB_PASSWORD:-devpwd}}"
+      MYSQL_DATABASE: "${DB_NAME:?Set DB_NAME in webservices-budget/.env}"
+      MYSQL_USER: "${DB_USER:?Set DB_USER in webservices-budget/.env}"
+      MYSQL_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD in webservices-budget/.env}"
     healthcheck:
       test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost', '--silent']
       timeout: 30s
       interval: 30s
       retries: 5
       start_period: 30s
+
+  migrate:
+    build:
+      context: ./webservices-budget
+      target: migrate
+    env_file:
+      - ./webservices-budget/.env
+    environment:
+      DB_HOST: db
+      DB_PORT: '3306'
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: 'no'
+
+  api:
+    build:
+      context: ./webservices-budget
+      target: runtime
+    env_file:
+      - ./webservices-budget/.env
+    environment:
+      NODE_ENV: ${NODE_ENV:-deployment}
+      PORT: '3000'
+      DB_HOST: db
+      DB_PORT: '3306'
+    ports:
+      - '${PORT:-3000}:3000'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/health/ping').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      timeout: 5s
+      interval: 10s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
 
 volumes:
   db_data:

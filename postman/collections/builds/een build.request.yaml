@@ -1,5 +1,11 @@
 $kind: http-request
-url: "{{base_url}}/builds/id"
+name: een build
+description: Haal één build op via ID.
+url: '{{base_url}}/builds/:buildId'
 method: GET
-examples: .resources/een build.resources/examples
+headers:
+  Cookie: '{{session_cookie}}'
+pathVariables:
+  - key: buildId
+    value: '1'
 order: 2000

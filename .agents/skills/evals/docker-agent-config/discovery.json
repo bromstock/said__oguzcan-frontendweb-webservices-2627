@@ -1,0 +1,80 @@
+{
+  "schema": "discovery/v1",
+  "cases": [
+    {
+      "case_id": "nc-013-agent-config-run-cli",
+      "target_skill_id": "docker-agent-config",
+      "prompt": "Which docker agent run safety mode should I use to require approvals for shell commands?",
+      "expected_target_activation": false,
+      "expected_owning_skill": "docker-agent-run",
+      "evaluation_scope": "task-level",
+      "category": "boundary-negative",
+      "reason": "The task is operating Docker Agent, not authoring agent.yaml.",
+      "source_file": "skills/docker-agent-config/SKILL.md",
+      "exclusion_text": "The task is about running the CLI (`docker agent run` flags, `--safety`, `--sandbox`, aliases, worktrees) — use `docker-agent-run`",
+      "description_sha256": "6f069a359259321db5f5c960828afd7b41a43c1f424392a9560e01544e95386a",
+      "review_status": "reviewed",
+      "ambiguity": "none"
+    },
+    {
+      "case_id": "nc-014-agent-config-compose",
+      "target_skill_id": "docker-agent-config",
+      "prompt": "How should I modify a Docker Compose health check for this application?",
+      "expected_target_activation": false,
+      "expected_owning_skill": "docker-compose-patterns",
+      "evaluation_scope": "task-level",
+      "category": "boundary-negative",
+      "reason": "The request is generic Compose configuration without Docker Agent authoring.",
+      "source_file": "skills/docker-agent-config/SKILL.md",
+      "exclusion_text": "The task is about a generic Dockerfile or Compose service unrelated to Docker Agent — use `docker-build-strategies` or `docker-compose-patterns`",
+      "description_sha256": "6f069a359259321db5f5c960828afd7b41a43c1f424392a9560e01544e95386a",
+      "review_status": "reviewed",
+      "ambiguity": "none"
+    },
+    {
+      "case_id": "docker-agent-config-pos-01-build-agent-with-docker",
+      "target_skill_id": "docker-agent-config",
+      "prompt": "I want to build an AI agent with Docker that can read my repo and run shell commands. Where do I start?",
+      "expected_target_activation": true,
+      "expected_owning_skill": null,
+      "evaluation_scope": "task-level",
+      "category": "positive",
+      "reason": "Build-an-AI-agent-with-Docker plus toolset needs is the description's quoted oblique trigger.",
+      "source_file": "skills/docker-agent-config/SKILL.md",
+      "exclusion_text": null,
+      "description_sha256": "6f069a359259321db5f5c960828afd7b41a43c1f424392a9560e01544e95386a",
+      "review_status": "reviewed",
+      "ambiguity": "none"
+    },
+    {
+      "case_id": "docker-agent-config-pos-02-team-of-agents",
+      "target_skill_id": "docker-agent-config",
+      "prompt": "Set up a team of agents for me: a lead that plans and two sub-agents, one for coding and one for reviewing.",
+      "expected_target_activation": true,
+      "expected_owning_skill": null,
+      "evaluation_scope": "task-level",
+      "category": "positive",
+      "reason": "Multi-agent teams with sub_agents are an explicitly covered capability.",
+      "source_file": "skills/docker-agent-config/SKILL.md",
+      "exclusion_text": null,
+      "description_sha256": "6f069a359259321db5f5c960828afd7b41a43c1f424392a9560e01544e95386a",
+      "review_status": "reviewed",
+      "ambiguity": "none"
+    },
+    {
+      "case_id": "docker-agent-config-pos-03-add-mcp-tool",
+      "target_skill_id": "docker-agent-config",
+      "prompt": "My coding agent needs access to our internal MCP server for ticket lookups. How do I add that tool to its config?",
+      "expected_target_activation": true,
+      "expected_owning_skill": null,
+      "evaluation_scope": "task-level",
+      "category": "positive",
+      "reason": "Adding an MCP toolset to an agent.yaml is core config territory, phrased without naming the file.",
+      "source_file": "skills/docker-agent-config/SKILL.md",
+      "exclusion_text": null,
+      "description_sha256": "6f069a359259321db5f5c960828afd7b41a43c1f424392a9560e01544e95386a",
+      "review_status": "reviewed",
+      "ambiguity": "none"
+    }
+  ]
+}

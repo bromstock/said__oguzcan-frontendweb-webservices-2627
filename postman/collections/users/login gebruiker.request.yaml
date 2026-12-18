@@ -1,0 +1,26 @@
+$kind: http-request
+name: login gebruiker
+description: Log in via Better Auth (POST /api/auth/sign-in/email). Het e-mailadres moet geverifieerd zijn. Rate limit - max 3 per 10 seconden. Het script bewaart de sessiecookie in de environment variabele session_cookie.
+url: '{{base_url}}/auth/sign-in/email'
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "said@example.com",
+      "password": "replace-with-a-strong-password"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      const cookie = pm.response.headers
+        .filter(h => h.key.toLowerCase() === 'set-cookie')
+        .map(h => h.value.split(';')[0])
+        .join('; ');
+      if (cookie) {
+        pm.environment.set('session_cookie', cookie);
+      }
+order: 2000

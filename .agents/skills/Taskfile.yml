@@ -1,0 +1,90 @@
+version: '3'
+
+tasks:
+  default:
+    desc: Run all CI checks
+    cmds:
+      - task: ci
+
+  ci:
+    desc: Run the same validation checks as CI and release workflows
+    cmds:
+      - bash scripts/ci.sh
+
+  validate:
+    desc: Validate skill structure, frontmatter, sections, and manifests
+    cmds:
+      - docker run --rm -v "{{.ROOT_DIR}}:/work" -w /work python@sha256:739e7213785e88c0f702dcdc12c0973afcbd606dbf021a589cab77d6b00b579d sh -c "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -qq --no-install-recommends git=1:2.47.3-0+deb13u1 >/dev/null && pip install -q --require-hashes -r scripts/requirements.txt && python3 -m unittest discover -s scripts -p 'test_*.py' && python3 scripts/validate.py"
+
+  eval:
+    desc: Run eval checks against skill asset files
+    cmds:
+      - docker run --rm -v "{{.ROOT_DIR}}:/work" -w /work python@sha256:739e7213785e88c0f702dcdc12c0973afcbd606dbf021a589cab77d6b00b579d sh -c "pip install -q --require-hashes -r scripts/requirements.txt && python3 scripts/eval_check.py"
+
+  eval:judge:
+    desc: "Run LLM-as-judge evaluations (calls a live model; needs claude/codex and a Docker AI Gateway token, from Docker Desktop locally). Filter with: task eval:judge -- --skill <id> [--prompt N]"
+    cmds:
+      - python3 -m venv .venv
+      - .venv/bin/pip install -q --require-hashes -r scripts/requirements.txt
+      - .venv/bin/python scripts/eval_judge.py {{.CLI_ARGS}}
+
+  discovery:check:
+    desc: Validate skill-discovery datasets (schema, catalog ids, staleness warnings) and self-test the discovery grader; offline
+    cmds:
+      - docker run --rm -v "{{.ROOT_DIR}}:/work" -w /work python@sha256:739e7213785e88c0f702dcdc12c0973afcbd606dbf021a589cab77d6b00b579d sh -c "python3 scripts/discovery_check.py && python3 scripts/eval_discovery.py --calibrate"
+
+  eval:discovery:
+    desc: "Run live skill-discovery (routing) evaluations; deterministic transcript grading, no LLM judge. Needs claude/codex and a Docker AI Gateway token. Filter with: task eval:discovery -- --agent codex --skill <id>"
+    cmds:
+      - python3 -m venv .venv
+      - .venv/bin/pip install -q --require-hashes -r scripts/requirements.txt
+      - .venv/bin/python scripts/eval_discovery.py {{.CLI_ARGS}}
+
+  catalog:
+    desc: Regenerate catalog tables, skills.sh.json, and rendered plugin manifest versions from catalog.yaml
+    cmds:
+      - docker run --rm -v "{{.ROOT_DIR}}:/work" -w /work python@sha256:739e7213785e88c0f702dcdc12c0973afcbd606dbf021a589cab77d6b00b579d sh -c "pip install -q --require-hashes -r scripts/requirements.txt && python3 scripts/render_catalog.py"
+
+  catalog:check:
+    desc: Fail when generated catalog files or rendered manifest versions differ from catalog.yaml
+    cmds:
+      - docker run --rm -v "{{.ROOT_DIR}}:/work" -w /work python@sha256:739e7213785e88c0f702dcdc12c0973afcbd606dbf021a589cab77d6b00b579d sh -c "pip install -q --require-hashes -r scripts/requirements.txt && python3 scripts/render_catalog.py --check"
+
+  claude:build:
+    desc: Build the Claude plugin directory package from skills/ into dist/claude-plugin
+    cmds:
+      - bash scripts/claude_plugin.sh dist/claude-plugin
+
+  claude:validate:
+    desc: Build the Claude plugin directory package and validate it as the directory reads it (needs claude on PATH)
+    cmds:
+      - bash scripts/claude_plugin.sh --validate dist/claude-plugin
+
+  release:prepare:
+    desc: Prepare the catalog, generated files, and changelog for a distribution release
+    requires:
+      vars: [VERSION]
+    env:
+      RELEASE_VERSION: '{{.VERSION}}'
+    cmds:
+      - docker run --rm -e RELEASE_VERSION -v "{{.ROOT_DIR}}:/work" -w /work python@sha256:739e7213785e88c0f702dcdc12c0973afcbd606dbf021a589cab77d6b00b579d sh -c 'pip install -q --require-hashes -r scripts/requirements.txt && python3 scripts/prepare_release.py "$RELEASE_VERSION"'
+
+  links:
+    desc: Check local Markdown links and heading anchors
+    cmds:
+      - docker run --rm -v "{{.ROOT_DIR}}:/work" -w /work python@sha256:739e7213785e88c0f702dcdc12c0973afcbd606dbf021a589cab77d6b00b579d python3 scripts/check_links.py
+
+  links:external:
+    desc: Check public HTTPS links (live network; separate from offline CI)
+    cmds:
+      - docker run --rm -v "{{.ROOT_DIR}}:/work:ro" -w /work python@sha256:739e7213785e88c0f702dcdc12c0973afcbd606dbf021a589cab77d6b00b579d python3 scripts/check_external_links.py
+
+  images:inventory:
+    desc: Inventory actionable container image references offline
+    cmds:
+      - docker run --rm -v "{{.ROOT_DIR}}:/work:ro" -w /work python@sha256:739e7213785e88c0f702dcdc12c0973afcbd606dbf021a589cab77d6b00b579d python3 scripts/image_inventory.py
+
+  images:check:
+    desc: Check public image tags and amd64/arm64 availability (live network; separate from offline CI)
+    cmds:
+      - docker run --rm -v "{{.ROOT_DIR}}:/work:ro" -w /work python@sha256:739e7213785e88c0f702dcdc12c0973afcbd606dbf021a589cab77d6b00b579d python3 scripts/check_images.py

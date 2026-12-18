@@ -5,6 +5,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
 import { configureHttpApplication } from '../src/auth/configure-http';
+import { configureSwagger } from '../src/swagger';
 import { DrizzleService } from '../src/drizzle/drizzle.service';
 import {
   buildComponents,
@@ -41,7 +42,26 @@ describe('AppController (e2e)', () => {
 
     app = moduleFixture.createNestApplication({ bodyParser: false });
     configureHttpApplication(app);
+    configureSwagger(app);
     await app.init();
+  });
+
+  it('exposes Swagger UI and the OpenAPI document', async () => {
+    const document = await request(app.getHttpServer())
+      .get('/api/docs-json')
+      .expect(200);
+
+    expect(document.body.paths).toHaveProperty('/api/builds');
+    expect(document.body.paths).toHaveProperty('/api/users/me');
+    expect(document.body.paths).toHaveProperty('/api/users/{userId}');
+    expect(document.body.paths['/api/builds'].get.security).toContainEqual({
+      'session-cookie': [],
+    });
+    expect(
+      document.body.paths['/api/builds/{buildId}'].get.responses['200']
+        .content['application/json'].schema.$ref,
+    ).toBe('#/components/schemas/BuildListItemDto');
+    await request(app.getHttpServer()).get('/api/docs').expect(200);
   });
 
   it('exposes the Better Auth health endpoint', () => {
@@ -49,6 +69,17 @@ describe('AppController (e2e)', () => {
       .get('/api/auth/ok')
       .expect(200)
       .expect({ ok: true });
+  });
+
+  it('exposes the Better Auth OpenAPI reference and schema', async () => {
+    await request(app.getHttpServer()).get('/api/auth/reference').expect(200);
+
+    const schema = await request(app.getHttpServer())
+      .get('/api/auth/open-api/generate-schema')
+      .expect(200);
+
+    expect(schema.body.openapi).toBe('3.1.1');
+    expect(Object.keys(schema.body.paths)).not.toHaveLength(0);
   });
 
   it('/ (GET)', () => {
@@ -71,6 +102,10 @@ describe('AppController (e2e)', () => {
     await request(app.getHttpServer())
       .post('/api/categories')
       .send({ name: 'Unauthenticated category' })
+      .expect(401);
+    await request(app.getHttpServer()).delete('/api/users/me').expect(401);
+    await request(app.getHttpServer())
+      .delete('/api/users/some-user-id')
       .expect(401);
   });
 
@@ -140,6 +175,8 @@ describe('AppController (e2e)', () => {
       .expect(201);
     const gamingCategoryId = gamingCategoryResponse.body.category_id as number;
 
+    await ownerAgent.delete(`/api/users/${otherUser.id}`).expect(403);
+
     await ownerAgent
       .post('/api/components')
       .send({ name: `Unauthorized CPU ${testRunId}` })
@@ -196,6 +233,14 @@ describe('AppController (e2e)', () => {
         (category: { category_id: number }) => category.category_id,
       ),
     ).toEqual(expect.arrayContaining([buildCategoryId, gamingCategoryId]));
+    await ownerAgent
+      .put(`/api/builds/${buildId}`)
+      .send({ user_id: otherUser.id })
+      .expect(400);
+    await ownerAgent
+      .get(`/api/builds/${buildId}`)
+      .expect(200)
+      .expect(({ body }) => expect(body.user.id).toBe(owner.id));
 
     const relatedBuildResponse = await ownerAgent
       .post('/api/builds')
@@ -412,6 +457,23 @@ describe('AppController (e2e)', () => {
     await ownerAgent
       .delete(`/api/builds/${relatedBuildId}`)
       .expect(204);
+
+    await adminAgent.delete('/api/users/missing-user').expect(404);
+    await adminAgent
+      .delete(`/api/users/${adminUser.id}`)
+      .expect(400);
+    await adminAgent
+      .delete('/api/users/me')
+      .send({ password: 'test-password-123' })
+      .expect(409);
+    await adminAgent.delete(`/api/users/${otherUser.id}`).expect(204);
+    await otherAgent.get('/api/builds').expect(401);
+
+    await ownerAgent
+      .delete('/api/users/me')
+      .send({ password: 'test-password-123' })
+      .expect(204);
+    await ownerAgent.get('/api/builds').expect(401);
   });
 
   afterEach(async () => {

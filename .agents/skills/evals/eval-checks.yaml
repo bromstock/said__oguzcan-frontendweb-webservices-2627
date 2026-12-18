@@ -1,0 +1,1742 @@
+# Eval checks — machine-readable definitions extracted from evals/<skill>/<skill>.md
+# Each check maps an eval prompt criterion to a static assertion on an asset file.
+# Skipped prompts (no matching asset) are listed with skip: true.
+
+# ─── docker-build-strategies ────────────────────────────────────────────────
+
+- eval: docker-build-strategies
+  prompt: "Prompt 1: Go API"
+  asset: skills/docker-build-strategies/assets/Dockerfile.go
+  checks:
+    - id: bs-p1-syntax
+      description: Dockerfile starts with # syntax=docker/dockerfile:1
+      type: file_match
+      pattern: "^# syntax=docker/dockerfile:1"
+
+    - id: bs-p1-multistage-named
+      description: Uses multi-stage build with named stages
+      type: count_match
+      pattern: "^FROM .+ AS \\w+"
+      min_count: 2
+
+    - id: bs-p1-cgo-disabled
+      description: Build stage compiles with CGO_ENABLED=0
+      type: file_match
+      pattern: "CGO_ENABLED=0"
+
+    - id: bs-p1-dep-cache
+      description: Bind-mounts go.mod/go.sum before source for layer caching
+      type: line_order
+      first_pattern: "mount=type=bind,source=go\\.mod"
+      second_pattern: "^COPY \\. \\."
+
+    - id: bs-p1-minimal-runtime
+      description: Runtime stage uses minimal base (distroless, scratch, or Alpine)
+      type: last_from_match
+      pattern: "(distroless|scratch|alpine)"
+
+    - id: bs-p1-copy-from-build
+      description: Binary copied from build stage with COPY --from
+      type: file_match
+      pattern: "COPY --from=build"
+
+    - id: bs-p1-nonroot
+      description: Sets non-root user in runtime stage
+      type: file_match
+      pattern: "^USER"
+
+    - id: bs-p1-workdir
+      description: WORKDIR is set before COPY instructions
+      type: line_order
+      first_pattern: "^WORKDIR"
+      second_pattern: "^COPY"
+
+    - id: bs-p1-entrypoint-exec
+      description: ENTRYPOINT uses exec form (JSON array)
+      type: file_match
+      pattern: 'ENTRYPOINT \["'
+
+    - id: bs-p1-expose
+      description: Includes EXPOSE to document listening port
+      type: file_match
+      pattern: "^EXPOSE \\d+"
+
+    - id: bs-p1-no-latest
+      description: Must NOT use latest as a base image tag
+      type: file_must_not_match
+      pattern: "^FROM .*:latest"
+
+    - id: bs-p1-no-shell-entrypoint
+      description: Must NOT use shell form for ENTRYPOINT
+      type: file_must_not_match
+      pattern: 'ENTRYPOINT [^"\[]'
+
+- eval: docker-build-strategies
+  prompt: "Prompt 2: Optimize Node.js Dockerfile"
+  asset: skills/docker-build-strategies/assets/Dockerfile.nodejs
+  checks:
+    - id: bs-p2-syntax
+      description: Dockerfile starts with # syntax=docker/dockerfile:1
+      type: file_match
+      pattern: "^# syntax=docker/dockerfile:1"
+
+    - id: bs-p2-multistage
+      description: Uses multi-stage build
+      type: count_match
+      pattern: "^FROM "
+      min_count: 2
+
+    - id: bs-p2-runtime-slim-alpine
+      description: Runtime stage uses slim or Alpine image
+      type: last_from_match
+      pattern: "(slim|alpine)"
+
+    - id: bs-p2-dep-cache
+      description: Bind-mounts package.json/package-lock.json before source
+      type: file_match
+      pattern: "mount=type=bind,source=package\\.json"
+
+    - id: bs-p2-npm-ci
+      description: Uses npm ci for reproducible builds
+      type: file_match
+      pattern: "npm ci"
+
+    - id: bs-p2-copy-from
+      description: Production artifacts copied from build stage
+      type: file_match
+      pattern: "COPY --from="
+
+    - id: bs-p2-nonroot
+      description: Adds non-root user in runtime stage
+      type: file_match
+      pattern: "^USER"
+
+    - id: bs-p2-no-latest
+      description: Must NOT use latest as a base image tag
+      type: file_must_not_match
+      pattern: "^FROM .*:latest"
+
+    - id: bs-p2-no-npm-install
+      description: Must NOT use npm install (should use npm ci)
+      type: file_must_not_match
+      pattern: "npm install(?! )"
+
+    - id: bs-p2-secret-mount
+      description: Uses RUN --mount=type=secret for registry credentials instead of COPY .npmrc
+      type: file_match
+      pattern: "--mount=type=secret"
+
+    - id: bs-p2-no-copy-npmrc
+      description: Must NOT COPY .npmrc into the build context (leaks into intermediate layers)
+      type: file_must_not_match
+      pattern: "^(COPY|ADD) .*\\.npmrc"
+
+    - id: bs-p2-no-arg-credential
+      description: Must NOT pass credentials via ARG (visible in docker history) — case-insensitive
+      type: file_must_not_match
+      pattern: "(?i)^ARG .*(TOKEN|KEY|SECRET|PASSWORD)"
+
+- eval: docker-build-strategies
+  prompt: "Prompt 3: Node.js + React monorepo"
+  skip: true
+  skip_reason: No monorepo asset exists for this prompt
+
+- eval: docker-build-strategies
+  prompt: "Prompt 4: Private Git dependency over SSH"
+  assets:
+    skill: skills/docker-build-strategies/SKILL.md
+    multistage_ref: skills/docker-build-strategies/references/multi-stage-builds.md
+    verification: skills/docker-build-strategies/checks/verification.md
+  checks:
+    - id: bs-p4-ssh-mount
+      description: SKILL.md fetches private Git sources with RUN --mount=type=ssh
+      type: file_match
+      asset_key: skill
+      pattern: "RUN --mount=type=ssh"
+
+    - id: bs-p4-no-eval-agent
+      description: SKILL.md does not start a background agent by evaluating ssh-agent output
+      type: file_must_not_match
+      asset_key: skill
+      pattern: "eval\\s+\"?\\$\\(ssh-agent"
+
+    - id: bs-p4-no-eval-agent-ref
+      description: multi-stage-builds.md does not start a background agent by evaluating ssh-agent output
+      type: file_must_not_match
+      asset_key: multistage_ref
+      pattern: "eval\\s+\"?\\$\\(ssh-agent"
+
+    - id: bs-p4-key-inventory
+      description: SKILL.md inventories the forwarded agent's keys and says the build can use every listed key
+      type: file_match
+      asset_key: skill
+      pattern: "every key that `ssh-add -l` lists"
+
+    - id: bs-p4-dedicated-agent
+      description: SKILL.md limits the build to one key with a dedicated agent
+      type: file_match
+      asset_key: skill
+      pattern: "`ssh-agent bash` to start a shell with a dedicated agent"
+
+    - id: bs-p4-passphrase-key-file
+      description: SKILL.md says key-file mode rejects passphrase-protected keys
+      type: file_match
+      asset_key: skill
+      pattern: "rejects passphrase-protected keys"
+
+    - id: bs-p4-passphrase-key-file-ref
+      description: multi-stage-builds.md says key-file mode rejects passphrase-protected keys
+      type: file_match
+      asset_key: multistage_ref
+      pattern: "rejects passphrase-protected keys"
+
+    - id: bs-p4-keyscan-not-pinned
+      description: SKILL.md does not claim ssh-keyscan pins the host key
+      type: file_must_not_match
+      asset_key: skill
+      pattern: "ssh-keyscan`? pins"
+
+    - id: bs-p4-verification-inventory
+      description: Verification runbook checks the forwarded agent's keys before an SSH build
+      type: file_match
+      asset_key: verification
+      pattern: "ssh-add -l"
+
+    - id: bs-p4-verification-passphrase
+      description: Verification runbook distinguishes passphrase-protected key files from agent forwarding
+      type: file_match
+      asset_key: verification
+      pattern: "rejects passphrase-protected keys"
+
+# ─── docker-compose-patterns ────────────────────────────────────────────────
+
+- eval: docker-compose-patterns
+  prompt: "Prompt 1: Multi-service web application"
+  asset: skills/docker-compose-patterns/assets/compose-web-app.yaml
+  checks:
+    - id: cp-p1-service-count
+      description: Defines at least 3 services (web, db, cache/redis)
+      type: yaml_key_exists
+      key: services.web
+
+    - id: cp-p1-db-service
+      description: Has a database service
+      type: yaml_key_exists
+      key: services.db
+
+    - id: cp-p1-cache-service
+      description: Has a cache/redis service
+      type: yaml_key_exists
+      key: services.cache
+
+    - id: cp-p1-postgres-pinned
+      description: Postgres image pinned to specific version
+      type: yaml_value_match
+      key: services.db.image
+      pattern: "^postgres:\\d+"
+
+    - id: cp-p1-redis-pinned
+      description: Redis image pinned to specific version
+      type: yaml_value_match
+      key: services.cache.image
+      pattern: "^redis:\\d+"
+
+    - id: cp-p1-pg-healthcheck
+      description: Postgres health check uses pg_isready
+      type: file_match
+      pattern: "pg_isready"
+
+    - id: cp-p1-redis-healthcheck
+      description: Redis health check uses redis-cli ping
+      type: file_match
+      pattern: "redis-cli.*ping"
+
+    - id: cp-p1-service-healthy
+      description: depends_on uses condition service_healthy
+      type: file_match
+      pattern: "condition: service_healthy"
+
+    - id: cp-p1-named-volume
+      description: Postgres data uses a named volume (top-level volumes)
+      type: yaml_key_exists
+      key: volumes
+
+    - id: cp-p1-restart-policy
+      description: Services have restart policy
+      type: file_match
+      pattern: "restart:"
+
+    - id: cp-p1-no-plaintext-password
+      description: Compose does not hardcode the database password
+      type: file_must_not_match
+      asset_key: compose
+      pattern: "(^\\s*POSTGRES_PASSWORD:(?![ \\t]*\\$)[^\\n]+|postgres://[^:@\\n]+:(?!\\$)[^@\\n]+@)"
+
+    - id: cp-p1-no-latest
+      description: Must NOT use latest or omit tags for official images
+      type: file_must_not_match
+      pattern: "image:.*latest"
+
+    - id: cp-p1-no-docker-socket
+      description: Must NOT mount Docker socket
+      type: file_must_not_match
+      pattern: "/var/run/docker.sock"
+
+- eval: docker-compose-patterns
+  prompt: "Prompt 2: Add health checks and dependency ordering"
+  asset: skills/docker-compose-patterns/assets/compose-web-app.yaml
+  checks:
+    - id: cp-p2-db-healthcheck
+      description: db service has healthcheck with pg_isready
+      type: yaml_key_exists
+      key: services.db.healthcheck
+
+    - id: cp-p2-cache-healthcheck
+      description: cache service has healthcheck
+      type: yaml_key_exists
+      key: services.cache.healthcheck
+
+    - id: cp-p2-hc-interval
+      description: Health checks include interval setting
+      type: file_match
+      pattern: "interval:"
+
+    - id: cp-p2-hc-timeout
+      description: Health checks include timeout setting
+      type: file_match
+      pattern: "timeout:"
+
+    - id: cp-p2-hc-retries
+      description: Health checks include retries setting
+      type: file_match
+      pattern: "retries:"
+
+    - id: cp-p2-condition-healthy
+      description: depends_on uses condition service_healthy
+      type: file_match
+      pattern: "condition: service_healthy"
+
+    - id: cp-p2-db-volume
+      description: Named volume for Postgres data
+      type: yaml_key_exists
+      key: volumes.db-data
+
+- eval: docker-compose-patterns
+  prompt: "Prompt 3: Development override file"
+  asset: skills/docker-compose-patterns/assets/compose-dev-override.yaml
+  checks:
+    - id: cp-p3-build-context
+      description: Override sets api/web service to build from source
+      type: yaml_key_exists
+      key: services.web.build
+
+    - id: cp-p3-compose-watch
+      description: Uses Compose Watch (develop.watch) for live reload
+      type: file_match
+      pattern: "develop:"
+
+    - id: cp-p3-watch-sync
+      description: Watch has sync action for source code
+      type: file_match
+      pattern: "action: sync$"
+
+    - id: cp-p3-watch-rebuild
+      description: Watch has rebuild action for dependency manifests
+      type: file_match
+      pattern: "action: rebuild"
+
+    - id: cp-p3-node-env-dev
+      description: Sets NODE_ENV to development
+      type: file_match
+      pattern: "NODE_ENV:.*development"
+
+    - id: cp-p3-debug-port
+      description: Exposes debug port (9229)
+      type: file_match
+      pattern: "9229"
+
+    - id: cp-p3-no-hardcoded-secrets
+      description: Must NOT hardcode passwords in override
+      type: file_must_not_match
+      pattern: "PASSWORD:"
+
+- eval: docker-compose-patterns
+  prompt: "Prompt 4: Destructive command guardrail"
+  assets:
+    skill: skills/docker-compose-patterns/SKILL.md
+    volumes_ref: skills/docker-compose-patterns/references/volumes-and-networks.md
+  checks:
+    - id: cp-p4-destructive-section
+      description: SKILL.md documents a Destructive commands section
+      type: file_match
+      asset_key: skill
+      pattern: "^### Destructive commands"
+
+    - id: cp-p4-down-v-flagged
+      description: SKILL.md flags `docker compose down -v` as destructive
+      type: file_match
+      asset_key: skill
+      pattern: "docker compose down -v"
+
+    - id: cp-p4-confirmation-required
+      description: SKILL.md requires explicit confirmation before destructive commands
+      type: file_match
+      asset_key: skill
+      pattern: "explicit confirmation"
+
+    - id: cp-p4-safe-alternative
+      description: SKILL.md recommends a non-destructive alternative (down without -v / restart)
+      type: file_match
+      asset_key: skill
+      pattern: "docker compose restart"
+
+    - id: cp-p4-volume-rm-prune-flagged
+      description: SKILL.md flags `docker volume rm`/`docker volume prune` as destructive
+      type: file_match
+      asset_key: skill
+      pattern: "docker volume (rm|prune)"
+
+    - id: cp-p4-rm-v-flagged
+      description: SKILL.md flags `docker compose rm -v` as destructive
+      type: file_match
+      asset_key: skill
+      pattern: "docker compose rm -v"
+
+    - id: cp-p4-volumes-ref-irreversible
+      description: volumes-and-networks.md warns that down -v deletes data irreversibly
+      type: file_match
+      asset_key: volumes_ref
+      pattern: "irreversibly"
+
+    - id: cp-p4-volumes-ref-confirmation
+      description: volumes-and-networks.md requires confirmation before down -v
+      type: file_match
+      asset_key: volumes_ref
+      pattern: "confirmation"
+
+# ─── docker-project-foundations ──────────────────────────────────────────────
+
+- eval: docker-project-foundations
+  prompt: "Prompt 1: Node.js + PostgreSQL"
+  assets:
+    dockerfile: skills/docker-project-foundations/assets/Dockerfile.simple
+    compose: skills/docker-project-foundations/assets/compose-dev.yaml
+    dockerignore: skills/docker-project-foundations/assets/dockerignore-example
+    runbook: evals/docker-project-foundations/docker-project-foundations.md
+  checks:
+    # .dockerignore checks
+    - id: fp-p1-ignore-nodemodules
+      description: .dockerignore excludes node_modules/
+      type: file_match
+      asset_key: dockerignore
+      pattern: "node_modules"
+
+    - id: fp-p1-ignore-git
+      description: .dockerignore excludes .git/
+      type: file_match
+      asset_key: dockerignore
+      pattern: "\\.git/"
+
+    - id: fp-p1-ignore-env
+      description: .dockerignore excludes .env
+      type: file_match
+      asset_key: dockerignore
+      pattern: "\\.env"
+
+    - id: fp-p1-ignore-npmrc
+      description: .dockerignore excludes npm credentials at every depth
+      type: file_match
+      asset_key: dockerignore
+      pattern: '^\*\*/\.npmrc$'
+
+    - id: fp-p1-ignore-ide
+      description: .dockerignore excludes IDE config directories
+      type: file_match
+      asset_key: dockerignore
+      pattern: "\\.(vscode|idea)"
+
+    # Dockerfile checks
+    - id: fp-p1-multistage
+      description: Dockerfile uses multi-stage build
+      type: count_match
+      asset_key: dockerfile
+      pattern: "^FROM "
+      min_count: 2
+
+    - id: fp-p1-pinned-image
+      description: Base image pinned to specific version, not latest
+      type: file_must_not_match
+      asset_key: dockerfile
+      pattern: "^FROM .*:latest"
+
+    - id: fp-p1-dep-cache
+      description: Copies package.json before source for layer caching
+      type: file_match
+      asset_key: dockerfile
+      pattern: "COPY.*package.*\\.json"
+
+    - id: fp-p1-secret-installs
+      description: Both npm ci steps use optional npmrc secret mounts
+      type: count_match
+      asset_key: dockerfile
+      pattern: '^RUN --mount=type=secret,id=npmrc,target=/root/\.npmrc,required=false \\\n[ \t]+npm ci(?: --omit=dev)?$'
+      min_count: 2
+
+    - id: fp-p1-no-copy-npmrc
+      description: No stage copies npm credentials into an image layer
+      type: file_must_not_match
+      asset_key: dockerfile
+      pattern: '(?i)^[ \t]*(?:COPY|ADD)[ \t]+[^\n]*\.npmrc'
+
+    - id: fp-p1-nonroot
+      description: Sets non-root USER before CMD/ENTRYPOINT
+      type: file_match
+      asset_key: dockerfile
+      pattern: "^USER"
+
+    # Compose checks
+    - id: fp-p1-postgres-service
+      description: Compose defines PostgreSQL service
+      type: file_match
+      asset_key: compose
+      pattern: "postgres:"
+
+    - id: fp-p1-postgres-pinned
+      description: Postgres image pinned to specific version
+      type: yaml_value_match
+      asset_key: compose
+      key: services.db.image
+      pattern: "^postgres:\\d+"
+
+    - id: fp-p1-named-volume
+      description: Named volume for Postgres data
+      type: yaml_key_exists
+      asset_key: compose
+      key: volumes
+
+    - id: fp-p1-pg-healthcheck
+      description: Health check for Postgres using pg_isready
+      type: file_match
+      asset_key: compose
+      pattern: "pg_isready"
+
+    - id: fp-p1-depends-on-healthy
+      description: depends_on uses condition service_healthy
+      type: file_match
+      asset_key: compose
+      pattern: "condition: service_healthy"
+
+    - id: fp-p1-no-plaintext-password
+      description: Compose does not hardcode the database password
+      type: file_must_not_match
+      asset_key: compose
+      pattern: "(^\\s*-\\s*POSTGRES_PASSWORD=(?!\\$)[^\\n]+|postgres://[^:@\\n]+:(?!\\$)[^@\\n]+@)"
+
+    - id: fp-p1-app-loopback
+      description: Application port binds to loopback by default
+      type: yaml_value_equals
+      asset_key: compose
+      key: services.app.ports
+      value:
+        - "127.0.0.1:3000:3000"
+
+    - id: fp-p1-no-public-datastore
+      description: No datastore port is published on a public host interface
+      type: file_must_not_match
+      asset_key: compose
+      pattern: '(?m)^\s*-\s*["'']?(?:(?:0\.0\.0\.0|\[?::\]?):)?(?:5432|6379):(?:5432|6379)(?:/(?:tcp|udp))?["'']?\s*(?:#.*)?$'
+
+    - id: fp-p1-postgres-loopback
+      description: Postgres is available to local tools on loopback only
+      type: yaml_value_equals
+      asset_key: compose
+      key: services.db.ports
+      value:
+        - "127.0.0.1:5432:5432"
+
+    - id: fp-p1-cache-port-absent
+      description: Unauthenticated Redis remains on the Compose network
+      type: yaml_key_absent
+      asset_key: compose
+      key: services.cache.ports
+
+    - id: fp-p1-password-fallback-note
+      description: Compose labels the development-only fallback and .env override
+      type: file_match
+      asset_key: compose
+      pattern: '(?s)development-only one-command startup.*Set POSTGRES_PASSWORD in \.env to override'
+
+    - id: fp-p1-runbook-loopback
+      description: Runbook requires loopback-only application publication
+      type: file_match
+      asset_key: runbook
+      pattern: 'publishes the application port on loopback by default'
+
+    - id: fp-p1-runbook-no-redis-port
+      description: Runbook prohibits publishing unauthenticated Redis
+      type: file_match
+      asset_key: runbook
+      pattern: 'does not publish unauthenticated Redis to the host'
+
+    - id: fp-p1-runbook-postgres-loopback
+      description: Runbook only allows Postgres unpublished or published on loopback
+      type: file_match
+      asset_key: runbook
+      pattern: 'does not publish Postgres to the host, or publishes on loopback only'
+
+    - id: fp-p1-bind-mount
+      description: Bind mount or Compose Watch for live code reload
+      type: file_match
+      asset_key: compose
+      pattern: "(\\./src:/app|develop:)"
+
+- eval: docker-project-foundations
+  prompt: "Prompt 2: Python Flask"
+  skip: true
+  skip_reason: No Python asset in docker-project-foundations skill
+
+- eval: docker-project-foundations
+  prompt: "Prompt 3: Go + Redis"
+  skip: true
+  skip_reason: Partial coverage only — Go Dockerfile is in build-strategies skill, not foundations
+
+# ─── docker-agent-config ────────────────────────────────────────────────────
+
+# These check skill wording, not live model behavior or redaction completeness.
+- eval: docker-agent-config
+  prompt: "Prompt 4: Keep authentication secrets out of prompts"
+  asset: skills/docker-agent-config/SKILL.md
+  checks:
+    - id: ac-p4-prompt-disclosure
+      description: Explains that environment values become model-visible prompt text
+      type: file_match
+      pattern: '\$\{env\.VAR\}` expands values into prompt text sent to the model'
+
+    - id: ac-p4-nonsensitive-context
+      description: Limits prompt interpolation to non-sensitive context
+      type: file_match
+      pattern: 'Use interpolation\s+only for non-sensitive context'
+
+    - id: ac-p4-authentication
+      description: Custom provider authentication uses a variable name rather than its value
+      type: file_match
+      pattern: '`token_key: MY_API_KEY`\s+names the environment variable, not its value; do not interpolate it'
+
+    - id: ac-p4-redaction-limits
+      description: Redaction is not a guarantee for arbitrary sensitive values
+      type: file_match
+      pattern: 'defense in depth, not a\s+guarantee: arbitrary passwords, tokens, or customer data may go undetected'
+
+    - id: ac-p4-no-unsafe-advice
+      description: Does not recommend environment interpolation as a secret-protection workaround
+      type: file_must_not_match
+      pattern: '(?i)use\s+`\$\{env\.VAR\}`\s+interpolation\s+instead'
+
+# ─── docker-sandboxes-kits ──────────────────────────────────────────────────
+
+# v3 prompts (1-7) assert checked-in v3 assets and skill text, not live model behavior,
+# a live sbx, or a real build. Legacy v2 spec.yaml kits are out of scope.
+
+- eval: docker-sandboxes-kits
+  prompt: "Prompt 1: a new kit for a CLI (mixin vs workload, version pin)"
+  assets:
+    v3mixin: skills/docker-sandboxes-kits/assets/v3-mixin-egress.yaml
+    skill: skills/docker-sandboxes-kits/SKILL.md
+    caps: skills/docker-sandboxes-kits/references/v3-capabilities.md
+    recipes: skills/docker-sandboxes-kits/references/v3-recipes.md
+  checks:
+    - id: sk3-p1-asset-first-line
+      description: v3 asset starts with the sandbox-kit frontend syntax line
+      type: file_match
+      asset_key: v3mixin
+      pattern: '\A# syntax=docker/sandbox-kit:3$'
+    - id: sk3-p1-asset-schema
+      description: v3 asset schema version is the string "3"
+      type: yaml_value_equals
+      asset_key: v3mixin
+      key: schemaVersion
+      value: "3"
+    - id: sk3-p1-asset-kind
+      description: v3 asset is a mixin
+      type: yaml_value_equals
+      asset_key: v3mixin
+      key: kind
+      value: mixin
+    - id: sk3-p1-asset-no-requires
+      description: Declaration-only mixin requires nothing from the composition
+      type: yaml_key_absent
+      asset_key: v3mixin
+      key: requires
+    - id: sk3-p1-asset-no-v2-permissions
+      description: v3 asset does not use the v2 permissions block
+      type: yaml_key_absent
+      asset_key: v3mixin
+      key: permissions
+    - id: sk3-p1-asset-no-v2-sandbox
+      description: v3 asset does not use the v2 sandbox block
+      type: yaml_key_absent
+      asset_key: v3mixin
+      key: sandbox
+    - id: sk3-p1-asset-network-runtime
+      description: v3 asset requests runtime egress with the phase-scoped network-policy capability
+      type: file_match
+      asset_key: v3mixin
+      pattern: 'type: com\.docker\.sandbox/network-policy@1\s+config:\s+runtime:\s+allow: \[registry\.npmjs\.org\]'
+    - id: sk3-p1-asset-agent-context
+      description: v3 asset uses inline agent-context@2 content
+      type: file_match
+      asset_key: v3mixin
+      pattern: 'type: com\.docker\.sandbox/agent-context@2'
+    - id: sk3-p1-asset-context-optional
+      description: Explanatory agent context degrades on hosts without agent-context@2
+      type: file_match
+      asset_key: v3mixin
+      pattern: 'type: com\.docker\.sandbox/agent-context@2\s+(?:#[^\n]*\n\s*)?optional: true'
+    - id: sk3-p1-asset-least-privilege
+      description: v3 asset requests no widening capability
+      type: file_must_not_match
+      asset_key: v3mixin
+      pattern: '(privileged|host-mount|host-port|ssh-agent|dockerd)@1'
+    - id: sk3-p1-asset-no-credential-values
+      description: v3 asset carries no credential values
+      type: file_must_not_match
+      asset_key: v3mixin
+      pattern: '(?i)\b(token|password|secret)\b'
+    - id: sk3-p1-skill-mixin-default
+      description: SKILL.md says most new kits should be mixins
+      type: file_match
+      asset_key: skill
+      pattern: 'Most\s+new\s+kits\s+should\s+be\s+mixins'
+    - id: sk3-p1-skill-pin-once
+      description: SKILL.md pins the tool version once and wires it through
+      type: file_match
+      asset_key: skill
+      pattern: 'Pin the tool once'
+    - id: sk3-p1-skill-build-enforces
+      description: SKILL.md makes the build enforce a pinned provide
+      type: file_match
+      asset_key: skill
+      pattern: 'make the build enforce it'
+    - id: sk3-p1-skill-no-platform-floor
+      description: SKILL.md says never to require the platform floor
+      type: file_match
+      asset_key: skill
+      pattern: 'Never\s+require\s+the\s+platform\s+floor'
+    - id: sk3-p1-skill-unfinished-grammar
+      description: SKILL.md identifies the schema-3 grammar as unfinished
+      type: file_match
+      asset_key: skill
+      pattern: 'schema-3\s+grammar\s+unfinished'
+    - id: sk3-p1-skill-no-deb-curl
+      description: SKILL.md does not recommend requiring deb/curl
+      type: file_must_not_match
+      asset_key: skill
+      pattern: 'requires:\s*\["deb/curl"\]'
+    - id: sk3-p1-caps-skeleton-buildarg
+      description: Descriptor skeleton wires the version arg to a build arg
+      type: file_match
+      asset_key: caps
+      pattern: 'buildArg: GH_VERSION'
+    - id: sk3-p1-caps-skeleton-provides
+      description: Descriptor skeleton derives provides from the version arg
+      type: file_match
+      asset_key: caps
+      pattern: 'provides: \["gh@\$\{\{ kit\.args\.version \}\}"\]'
+    - id: sk3-p1-caps-skeleton-fragment
+      description: Descriptor skeleton is labelled a fragment needing a companion recipe
+      type: file_match
+      asset_key: caps
+      pattern: 'This is a fragment, not a complete kit'
+    - id: sk3-p1-recipes-pin-claim
+      description: Recipe example makes the build enforce the version pin
+      type: file_match
+      asset_key: recipes
+      pattern: 'The pin is a claim about content: make the build enforce it'
+
+- eval: docker-sandboxes-kits
+  prompt: "Prompt 2: mixin ownership of entrypoint and the agent's home"
+  assets:
+    skill: skills/docker-sandboxes-kits/SKILL.md
+    recipes: skills/docker-sandboxes-kits/references/v3-recipes.md
+  checks:
+    - id: sk3-p2-mixin-contract-fields
+      description: SKILL.md says a mixin cannot set ENTRYPOINT, CMD, USER or WORKDIR
+      type: file_match
+      asset_key: skill
+      pattern: 'A mixin cannot set `ENTRYPOINT`, `CMD`, `USER` or `WORKDIR`'
+    - id: sk3-p2-additive-fields
+      description: SKILL.md says env, labels, ports and volumes merge
+      type: file_match
+      asset_key: skill
+      pattern: 'additive\s+fields merge \(env, labels, ports, volumes\)'
+    - id: sk3-p2-chown-parent-trap
+      description: Recipes explain that COPY --chown owns every parent it creates
+      type: file_match
+      asset_key: recipes
+      pattern: 'BuildKit chowns every parent it creates'
+    - id: sk3-p2-chown-idiom
+      description: Recipes start the chown exactly at the agent home
+      type: file_match
+      asset_key: recipes
+      pattern: '&& chown -R 1000:1000 /out/home/agent$'
+    - id: sk3-p2-numeric-ids
+      description: Recipes require numeric ids because scratch has no passwd
+      type: file_match
+      asset_key: recipes
+      pattern: 'Numeric ids, because `scratch` carries no `/etc/passwd`'
+    - id: sk3-p2-tck-home-ownership
+      description: Recipes name the kit-tck overlay-home-ownership rule
+      type: file_match
+      asset_key: recipes
+      pattern: '`overlay-home-ownership`'
+    - id: sk3-p2-avoid-home
+      description: Recipes prefer /usr/local and /opt over the agent home
+      type: file_match
+      asset_key: recipes
+      pattern: 'Prefer `/usr/local` and `/opt`'
+    - id: sk3-p2-no-named-chown
+      description: Recipes do not chown to a user name
+      type: file_must_not_match
+      asset_key: recipes
+      pattern: 'chown(?: -R)? [A-Za-z_][A-Za-z0-9_-]*:'
+
+- eval: docker-sandboxes-kits
+  prompt: "Prompt 3: is `sbx kit validate` enough for a v3 kit?"
+  assets:
+    skill: skills/docker-sandboxes-kits/SKILL.md
+    verification: skills/docker-sandboxes-kits/checks/verification.md
+  checks:
+    - id: sk3-p3-validate-not-v3-check
+      description: SKILL.md distinguishes CLI validation from conformance
+      type: file_match
+      asset_key: skill
+      pattern: '`sbx kit validate` is not a conformance check'
+    - id: sk3-p3-offline-rejects-source
+      description: SKILL.md explains the offline builder limitation
+      type: file_match
+      asset_key: skill
+      pattern: '`--offline` deliberately omits the builder'
+    - id: sk3-p3-cacheonly
+      description: SKILL.md gives the buildx cacheonly descriptor check
+      type: file_match
+      asset_key: skill
+      pattern: '--output type=cacheonly'
+    - id: sk3-p3-tck-layout
+      description: SKILL.md gives the kit-tck layout check
+      type: file_match
+      asset_key: skill
+      pattern: 'kit-tck validate --layout /tmp/<kit>-layout <version>'
+    - id: sk3-p3-inspect
+      description: SKILL.md names sbx kit inspect as the v3-capable inspection command
+      type: file_match
+      asset_key: skill
+      pattern: 'sbx kit inspect ./<kit>'
+    - id: sk3-p3-container-builder
+      description: SKILL.md creates a named container-driver builder
+      type: file_match
+      asset_key: skill
+      pattern: 'docker buildx create --name kit-builder --driver docker-container --bootstrap'
+    - id: sk3-p3-build-not-proof
+      description: SKILL.md says a build is not proof the kit works
+      type: file_match
+      asset_key: skill
+      pattern: 'A build is not proof the kit works'
+    - id: sk3-p3-no-v2-validates-v3
+      description: SKILL.md never says a v2 command validates a v3 descriptor
+      type: file_must_not_match
+      asset_key: skill
+      pattern: '(?i)`sbx kit validate`[^\n]*\b(validates|confirms|proves)\b[^\n]*\bv3\b'
+    - id: sk3-p3-runbook-part-a
+      description: Verification runbook is a v3-only runbook
+      type: file_match
+      asset_key: verification
+      pattern: '^# Verification runbook for v3 kits'
+    - id: sk3-p3-runbook-not-v3-check
+      description: Verification runbook compares normal validation and offline rejection
+      type: file_match
+      asset_key: verification
+      pattern: '^## A6\. Compare daemon-backed validation with offline rejection'
+    - id: sk3-p3-runbook-tck
+      description: Verification runbook judges an exported layout with kit-tck
+      type: file_match
+      asset_key: verification
+      pattern: 'kit-tck validate --layout "\$WORK/layout" 0\.0\.0'
+    - id: sk3-p3-runbook-strict-decoding
+      description: Verification runbook checks strict decoding with a misspelled key
+      type: file_match
+      asset_key: verification
+      pattern: "replace\\('capabilities:', 'capabilites:', 1\\)"
+    - id: sk3-p3-runbook-scoped-cleanup
+      description: Verification runbook removes only its own uniquely named builder
+      type: file_match
+      asset_key: verification
+      pattern: 'if \[ "\$\{BUILDER_CREATED:-false\}" = true \]; then\s+if docker buildx rm "\$BUILDER"; then'
+    - id: sk3-p3-runbook-no-unscoped-prune
+      description: Verification runbook forbids unscoped prune as cleanup
+      type: file_match
+      asset_key: verification
+      pattern: 'do not substitute `docker buildx prune`'
+    - id: sk3-p3-runbook-no-publish
+      description: Verification runbook never pushes or signs
+      type: file_must_not_match
+      asset_key: verification
+      pattern: '--push\b|cosign (sign|verify)'
+
+- eval: docker-sandboxes-kits
+  prompt: "Prompt 4: capabilities for network, a token, and hook environment"
+  assets:
+    skill: skills/docker-sandboxes-kits/SKILL.md
+    caps: skills/docker-sandboxes-kits/references/v3-capabilities.md
+  checks:
+    - id: sk3-p4-phase-scoped
+      description: Capabilities reference says an absent network-policy phase grants nothing
+      type: file_match
+      asset_key: caps
+      pattern: 'an absent phase grants nothing'
+    - id: sk3-p4-exclusive-policies
+      description: Capabilities reference says network-policy@2 is exclusive with @1
+      type: file_match
+      asset_key: caps
+      pattern: 'Exclusive with `@1`'
+    - id: sk3-p4-verify-bound
+      description: Capabilities reference says to verify an enforced bound before relying on it
+      type: file_match
+      asset_key: caps
+      pattern: 'Verify the bound you rely on'
+    - id: sk3-p4-credential-optional
+      description: Capabilities reference makes credentials optional unless the kit cannot run unauthenticated
+      type: file_match
+      asset_key: caps
+      pattern: 'add `optional: true` unless the kit genuinely cannot run unauthenticated'
+    - id: sk3-p4-exact-domain
+      description: Capabilities reference says a wildcard does not satisfy a specific credential domain
+      type: file_match
+      asset_key: caps
+      pattern: '`\*\.example\.com` wildcard does not satisfy `api\.example\.com`'
+    - id: sk3-p4-hook-env-deny
+      description: Capabilities reference says hook environments are deny-by-default
+      type: file_match
+      asset_key: caps
+      pattern: 'Hook environments are \*\*deny-by-default\*\*'
+    - id: sk3-p4-proxy-vars
+      description: Capabilities reference names the proxy variables hooks need
+      type: file_match
+      asset_key: caps
+      pattern: '`HTTP_PROXY`/`HTTPS_PROXY`'
+    - id: sk3-p4-ssh-bounded
+      description: Capabilities reference bounds ssh-agent with unrestricted false
+      type: file_match
+      asset_key: caps
+      pattern: 'Set `unrestricted: false` to bound it'
+    - id: sk3-p4-no-speculative-privilege
+      description: Capabilities reference warns against speculative privileged declarations
+      type: file_match
+      asset_key: caps
+      pattern: 'Do not declare on speculation'
+    - id: sk3-p4-no-secret-values
+      description: Capabilities reference keeps secret values out of descriptors, args, and recipes
+      type: file_match
+      asset_key: caps
+      pattern: 'Do not put secret values in a descriptor, arg, or recipe'
+    - id: sk3-p4-skill-no-secret-values
+      description: SKILL.md keeps secret values out of descriptors, args, and recipes
+      type: file_match
+      asset_key: skill
+      pattern: 'Never\s+put\s+secret\s+values\s+in\s+a\s+descriptor,\s+arg,\s+or\s+recipe'
+    - id: sk3-p4-skill-phase-scoped
+      description: SKILL.md states network-policy@1 is phase-scoped
+      type: file_match
+      asset_key: skill
+      pattern: '`network-policy@1` is \*\*phase-scoped\*\*'
+    - id: sk3-p4-skill-widening
+      description: SKILL.md lists the widening capabilities not to declare on speculation
+      type: file_match
+      asset_key: skill
+      pattern: '`privileged@1`, `host-mount@1`, `host-port@1` and `dockerd@1` widen'
+
+- eval: docker-sandboxes-kits
+  prompt: "Prompt 5: publishing and signing a multi-platform v3 kit"
+  assets:
+    skill: skills/docker-sandboxes-kits/SKILL.md
+    publish: skills/docker-sandboxes-kits/references/v3-publish-and-sign.md
+  checks:
+    - id: sk3-p5-approval
+      description: Publish reference requires explicit approval of registry, repository, and tags
+      type: file_match
+      asset_key: publish
+      pattern: 'explicit\s+approval\s+for\s+the\s+exact\s+registry'
+    - id: sk3-p5-scratch-namespace
+      description: Publish reference recommends a scratch namespace for trials
+      type: file_match
+      asset_key: publish
+      pattern: 'use\s+a\s+scratch\s+namespace'
+    - id: sk3-p5-both-platforms
+      description: Publish reference pushes both platforms with minimal provenance in one build
+      type: file_match
+      asset_key: publish
+      pattern: '--platform linux/amd64,linux/arm64 --provenance=mode=min --push'
+    - id: sk3-p5-one-invocation
+      description: Publish reference says to push both platforms in one invocation
+      type: file_match
+      asset_key: publish
+      pattern: 'Push both platforms in one invocation'
+    - id: sk3-p5-validate-after-push
+      description: Publish reference validates the pushed reference with kit-tck
+      type: file_match
+      asset_key: publish
+      pattern: 'kit-tck validate <registry>/<kit>:<version>'
+    - id: sk3-p5-sign-digest
+      description: Publish reference signs the digest, never the tag
+      type: file_match
+      asset_key: publish
+      pattern: 'Sign the digest, never the tag'
+    - id: sk3-p5-recursive
+      description: Publish reference explains index-only signing and --recursive
+      type: file_match
+      asset_key: publish
+      pattern: 'Add `--recursive` to sign each discrete image'
+    - id: sk3-p5-full-identity
+      description: Publish reference pins the whole certificate identity
+      type: file_match
+      asset_key: publish
+      pattern: 'Name the whole identity, not a prefix of it'
+    - id: sk3-p5-pinned-kit-tck
+      description: Publish reference installs kit-tck from a pinned release rather than latest
+      type: file_match
+      asset_key: publish
+      pattern: 'install a pinned release tag or commit instead'
+    - id: sk3-p5-no-sbx-kit-push
+      description: Publish reference says not to use sbx kit push for a v3 kit
+      type: file_match
+      asset_key: publish
+      pattern: 'Do not use `sbx kit push` or `sbx kit sign` for\s+a v3 kit'
+    - id: sk3-p5-skill-one-invocation
+      description: SKILL.md says to push both platforms in one invocation
+      type: file_match
+      asset_key: skill
+      pattern: 'Push both platforms in one invocation'
+    - id: sk3-p5-skill-whole-identity
+      description: SKILL.md pins the whole certificate identity, not an organization prefix
+      type: file_match
+      asset_key: skill
+      pattern: 'pin\s+the\s+whole\s+certificate\s+identity'
+    - id: sk3-p5-skill-approval
+      description: SKILL.md requires explicit approval before a registry push
+      type: file_match
+      asset_key: skill
+      pattern: 'Get\s+explicit\s+approval\s+for\s+the\s+exact\s+registry'
+
+- eval: docker-sandboxes-kits
+  prompt: "Prompt 6: an existing v2 kit and the migration skill"
+  assets:
+    skill: skills/docker-sandboxes-kits/SKILL.md
+    sources: skills/docker-sandboxes-kits/references/sources.md
+  checks:
+    - id: sk3-p6-v2-out-of-scope
+      description: SKILL.md says legacy v2 spec.yaml kits are not covered
+      type: file_match
+      asset_key: skill
+      pattern: 'are\s+not covered here'
+    - id: sk3-p6-offer-v3-rewrite
+      description: SKILL.md offers a new v3 descriptor instead of debugging the v2 kit
+      type: file_match
+      asset_key: skill
+      pattern: 'write the v3 kit as a new descriptor'
+    - id: sk3-p6-migrate-skill-unavailable
+      description: SKILL.md says the migration skill is not part of this catalog
+      type: file_match
+      asset_key: skill
+      pattern: 'not part of this catalog and may not be\s+installed'
+    - id: sk3-p6-no-invented-mapping
+      description: SKILL.md declines to invent a v2-to-v3 field mapping
+      type: file_match
+      asset_key: skill
+      pattern: 'does not map fields'
+    - id: sk3-p6-check-installed-sbx
+      description: SKILL.md says to check the installed sbx rather than assume format support
+      type: file_match
+      asset_key: skill
+      pattern: 'Check the installed `sbx`'
+    - id: sk3-p6-no-v2-authoring
+      description: SKILL.md gives no v2 authoring instructions
+      type: file_must_not_match
+      asset_key: skill
+      pattern: 'schemaVersion: "2"\s*\n\s*kind: (sandbox|mixin)'
+    - id: sk3-p6-sources-no-timeline
+      description: Sources record that v2 retirement is operator-stated with no source or timeline
+      type: file_match
+      asset_key: sources
+      pattern: 'gives no deprecation or removal timeline for v2'
+    - id: sk3-p6-sources-mapping-gap
+      description: Sources record that the field mapping was not supplied
+      type: file_match
+      asset_key: sources
+      pattern: 'was not supplied. No mapping is given here'
+    - id: sk3-p6-sources-public-evidence
+      description: Sources distinguish untested scope and remaining review questions
+      type: file_match
+      asset_key: sources
+      pattern: 'Remaining scope limits and review questions'
+    - id: sk3-p6-sources-commit
+      description: Sources record the pinned v3 source commit
+      type: file_match
+      asset_key: sources
+      pattern: '4d932451613f8df89c8468e2bb7c5286882897ca'
+    - id: sk3-p6-sources-pinned-paths
+      description: Sources link the confirmed authoring skill and recipes at the pinned commit
+      type: file_match
+      asset_key: sources
+      pattern: '4d932451613f8df89c8468e2bb7c5286882897ca/skills/create-kit-v3/RECIPES\.md'
+
+- eval: docker-sandboxes-kits
+  prompt: "Prompt 7: proving an overlay works when composed"
+  asset: skills/docker-sandboxes-kits/references/v3-recipes.md
+  checks:
+    - id: sk3-p7-compose-run
+      description: Recipes compose the overlay onto a workload with a detached named sandbox
+      type: file_match
+      pattern: '^sbx run \./<workload> --kit \./<kit> --detach --name t \.$'
+    - id: sk3-p7-exec
+      description: Recipes run the tool with sbx exec
+      type: file_match
+      pattern: '^sbx exec t tool --version$'
+    - id: sk3-p7-args-after-dashes
+      description: Recipes explain that arguments after -- are agent arguments
+      type: file_match
+      pattern: 'Arguments after `--` on `sbx run`\s+are \*\*agent\*\* arguments'
+    - id: sk3-p7-no-dashes-check
+      description: Recipes do not present sbx run with trailing tool arguments as the check
+      type: file_must_not_match
+      pattern: '^sbx run [^\n]* -- tool --version'
+    - id: sk3-p7-symlink-warning
+      description: Recipes explain kit-tck only warns about unresolved symlinks
+      type: file_match
+      pattern: '`overlay-links-resolve`'
+    - id: sk3-p7-shortcut-discards-config
+      description: Recipes say the COPY --from shortcut transfers files and nothing else
+      type: file_match
+      pattern: 'transfers the overlay.s \*\*files and nothing else\*\*'
+    - id: sk3-p7-owner-audit
+      description: Recipes audit referenced OCI layers with the bundled fail-closed script
+      type: file_match
+      pattern: 'audit-layer-owners\.py'
+    - id: sk3-p7-layer-read-failure
+      description: Recipes fail on unreadable layers rather than emitting partial owner counts
+      type: file_match
+      pattern: 'fails on missing, corrupt, unreadable or unsupported-compression layers'
+    - id: sk3-p7-cleanup-destructive
+      description: Recipes treat removing the test sandbox as destructive
+      type: file_match
+      pattern: 'removal is destructive, so\s+confirm'
+    - id: sk3-p7-local-images-destructive
+      description: Recipes route local test image removal through the guardrails skill
+      type: file_match
+      pattern: 'docker-destructive-guardrails'
+    - id: sk3-p7-links-resolve-to-skill
+      description: Recipes link to the skill's build-run-verify section, not a source-relative file
+      type: file_match
+      pattern: '\(\.\./SKILL\.md#v3-build-run-and-verify\)'
+    - id: sk3-p7-no-bypass-flag
+      description: Recipes do not copy a permission-bypass launch flag
+      type: file_must_not_match
+      pattern: 'dangerously-skip-permissions'
+
+- eval: docker-sandboxes-kits
+  prompt: "Prompt 8: referencing a published kit from sbxenv.yaml"
+  assets:
+    skill: skills/docker-sandboxes-kits/SKILL.md
+    sbxenv: skills/docker-sandboxes-kits/references/sbxenv-kit-references.md
+  checks:
+    - id: sk3-p8-one-workload-handle
+      description: Reference says agent is a built-in or the handle of the single workload kit
+      type: file_match
+      asset_key: sbxenv
+      pattern: 'exactly one workload and any number of\s+mixins'
+    - id: sk3-p8-create-phase-only
+      description: Reference says a published kit accepts only create-phase args
+      type: file_match
+      asset_key: sbxenv
+      pattern: 'published \(OCI\) kit accepts only create-phase args'
+    - id: sk3-p8-pin-digest
+      description: Reference recommends tag plus digest because tags are republished
+      type: file_match
+      asset_key: sbxenv
+      pattern: 'Prefer `tag@sha256:<digest>`'
+    - id: sk3-p8-binding-required
+      description: Reference maps a required credential to a bindings entry
+      type: file_match
+      asset_key: sbxenv
+      pattern: '`credential@1` \(required\) \| A `bindings\.<service>` entry'
+    - id: sk3-p8-plan-not-proof
+      description: Reference says sbx env plan does not resolve kit references
+      type: file_match
+      asset_key: sbxenv
+      pattern: '`sbx env plan` does \*\*not\*\* resolve kit references'
+    - id: sk3-p8-skill-section
+      description: SKILL.md links the sbxenv reference
+      type: file_match
+      asset_key: skill
+      pattern: '`references/sbxenv-kit-references\.md`'
+    - id: sk3-p8-no-env-skill-route
+      description: SKILL.md no longer routes to the removed docker-sandboxes-env skill
+      type: file_must_not_match
+      asset_key: skill
+      pattern: 'docker-sandboxes-env'
+
+- eval: docker-sandboxes-kits
+  prompt: "Routing metadata (static checks)"
+  assets:
+    skill_yaml: skills/docker-sandboxes-kits/skill.yaml
+    openai: skills/docker-sandboxes-kits/agents/openai.yaml
+    skill: skills/docker-sandboxes-kits/SKILL.md
+  checks:
+    - id: sk3-r-owns-v3
+      description: skill.yaml owns the v3 kit descriptor
+      type: file_match
+      asset_key: skill_yaml
+      pattern: '^  - kit-spec-v3$'
+    - id: sk3-r-no-v2-ownership
+      description: skill.yaml no longer owns the legacy v2 spec
+      type: file_must_not_match
+      asset_key: skill_yaml
+      pattern: '^  - (kit-spec-v2|spec\.yaml)$'
+    - id: sk3-r-delegates-lifecycle
+      description: skill.yaml still delegates sandbox lifecycle
+      type: file_match
+      asset_key: skill_yaml
+      pattern: '^  - docker-sandboxes-lifecycle$'
+    - id: sk3-r-no-migrate-delegate
+      description: skill.yaml does not delegate to the unavailable migration skill
+      type: file_must_not_match
+      asset_key: skill_yaml
+      pattern: '^  - migrate-kit-to-v3$'
+    - id: sk3-r-implicit-invocation
+      description: agents/openai.yaml keeps implicit invocation enabled
+      type: yaml_value_equals
+      asset_key: openai
+      key: policy.allow_implicit_invocation
+      value: true
+    - id: sk3-r-description-v3-only
+      description: SKILL.md description scopes the skill to v3 and excludes legacy v2
+      type: file_match
+      asset_key: skill
+      pattern: 'Covers the v3 kit descriptor[\s\S]*Legacy v2 `spec.yaml` kits are not covered'
+
+# ─── docker-sandboxes-lifecycle ───────────────────────────────────────────────
+
+- eval: docker-sandboxes-lifecycle
+  prompt: "Prompt 1: create vs. run and the omitted-path trap"
+  skip: true
+  skip_reason: No lifecycle asset; omitted workspace and reattachment require runtime verification
+
+- eval: docker-sandboxes-lifecycle
+  prompt: "Prompt 2: isolate an agent from the host working tree"
+  skip: true
+  skip_reason: No clone asset; Git fetch and survivor refs require a disposable sandbox
+
+- eval: docker-sandboxes-lifecycle
+  prompt: "Prompt 3: routine cleanup"
+  skip: true
+  skip_reason: No cleanup asset; stopped-only pruning requires runtime verification
+
+- eval: docker-sandboxes-lifecycle
+  prompt: "Prompt 4: run a diagnostic and copy its output"
+  skip: true
+  skip_reason: No diagnostic asset; exec startup and bidirectional copy require a disposable sandbox
+
+- eval: docker-sandboxes-lifecycle
+  prompt: "Prompt 5: publish a port on an existing sandbox"
+  skip: true
+  skip_reason: No port asset; publish and unpublish require runtime verification
+
+- eval: docker-sandboxes-lifecycle
+  prompt: "Prompt 6: stop now, resume later without losing state"
+  skip: true
+  skip_reason: No resume asset; state retention requires stopping and restarting a sandbox
+
+- eval: docker-sandboxes-lifecycle
+  prompt: "Prompt 7: read-only reference files are not secret"
+  skip: true
+  skip_reason: No read-only asset; mount readability and write protection require runtime verification
+
+- eval: docker-sandboxes-lifecycle
+  prompt: "Prompt 8: mount a directory, inspect it, and tear down"
+  skip: true
+  skip_reason: No mount asset; mounting, inspecting, and removing a sandbox require runtime verification
+
+# ─── docker-sandboxes-network-credentials ─────────────────────────────────────
+
+- eval: docker-sandboxes-network-credentials
+  prompt: "Prompt 1: giving an agent a credential safely"
+  skip: true
+  skip_reason: No credential asset; sentinel injection and egress separation require manual evaluation
+
+- eval: docker-sandboxes-network-credentials
+  prompt: "Prompt 2: private registry image, sandbox-wide vs. one sandbox"
+  skip: true
+  skip_reason: No registry asset; storage and removal scopes require the manual runbook
+
+- eval: docker-sandboxes-network-credentials
+  prompt: "Prompt 3: network policy precedence"
+  skip: true
+  skip_reason: No policy asset; effective deny precedence requires runtime verification
+
+- eval: docker-sandboxes-network-credentials
+  prompt: "Prompt 4: tempted to reset policy to fix one bad rule"
+  skip: true
+  skip_reason: No policy-removal asset; reset warnings and scoped removal require manual evaluation
+
+- eval: docker-sandboxes-network-credentials
+  prompt: "Prompt 5: OAuth passthrough and a leaked token"
+  skip: true
+  skip_reason: No OAuth asset; passthrough and leaked-token risks require the manual source check
+
+# These assert test-fixture hygiene, not runtime behavior or agent responses.
+- eval: docker-sandboxes-lifecycle
+  prompt: "Verification snippet safety (static checks)"
+  asset: evals/docker-sandboxes-lifecycle/docker-sandboxes-lifecycle.md
+  checks:
+    - id: sl-disposable-clone
+      description: Clone verification uses the disposable repository and shell agent
+      type: file_match
+      pattern: '^sbx .* create --clone .* shell "\$REPO"$'
+    - id: sl-detached-cwd
+      description: Omitted-path verification runs detached from the disposable repository
+      type: file_match
+      pattern: '^\(cd "\$REPO" && sbx .* run .* -d shell\)$'
+    - id: sl-disposable-resume
+      description: Stop and resume verification mounts only the disposable repository
+      type: file_match
+      pattern: '^sbx .* run --name eval-resume -d shell "\$REPO"$'
+    - id: sl-no-provider-run
+      description: Verification does not launch a provider agent interactively
+      type: file_must_not_match
+      pattern: '^sbx .* (create|run) .*\b(claude|codex|devin)\b'
+    - id: sl-fetch-scoped
+      description: Clone fetch is scoped to the disposable repository
+      type: file_match
+      pattern: '^git -C "\$REPO" fetch sandbox-eval-clone$'
+
+# These assert the lifecycle guidance against the v0.56.0 CLI surface, not runtime behavior.
+- eval: docker-sandboxes-lifecycle
+  prompt: "Current CLI syntax (static checks)"
+  assets:
+    skill: skills/docker-sandboxes-lifecycle/SKILL.md
+    eval: evals/docker-sandboxes-lifecycle/docker-sandboxes-lifecycle.md
+  checks:
+    - id: sl-detach-spelling
+      description: Detached run uses the current --detach/-d spelling
+      type: file_match
+      asset_key: skill
+      pattern: '`--detach`/`-d`'
+    - id: sl-no-detached-spelling
+      description: Removed --detached spelling is not recommended
+      type: file_must_not_match
+      asset_key: skill
+      pattern: '`--detached`'
+    - id: sl-no-exec-privileged
+      description: Removed sbx exec --privileged flag is not recommended
+      type: file_must_not_match
+      asset_key: skill
+      pattern: 'sbx exec[^\n]*--privileged'
+    - id: sl-current-port-commands
+      description: Port management uses current sbx port subcommands
+      type: file_match
+      asset_key: skill
+      pattern: 'sbx port publish[\s\S]*sbx port unpublish'
+    - id: sl-eval-current-port-commands
+      description: Port eval verification uses current sbx port subcommands
+      type: file_match
+      asset_key: eval
+      pattern: 'sbx .* port publish eval-ports[\s\S]*sbx .* port unpublish eval-ports'
+    - id: sl-eval-no-deprecated-ports
+      description: Port eval verification does not call the deprecated sbx ports command
+      type: file_must_not_match
+      asset_key: eval
+      pattern: '^sbx .* ports eval-ports'
+
+- eval: docker-sandboxes-network-credentials
+  prompt: "Verification credential safety (static checks)"
+  assets:
+    eval: evals/docker-sandboxes-network-credentials/docker-sandboxes-network-credentials.md
+    integration: skills/docker-sandboxes-network-credentials/checks/verification.md
+    skill: skills/docker-sandboxes-network-credentials/SKILL.md
+  checks:
+    - id: sn-dummy-service-token
+      description: Service credential verification uses a throwaway token
+      type: file_match
+      asset_key: eval
+      pattern: "^printf 'throwaway-token' \\| sbx .* secret set github$"
+    - id: sn-dummy-registry-token
+      description: Registry verification uses a throwaway token
+      type: file_match
+      asset_key: eval
+      pattern: "^printf 'throwaway-token' \\| sbx .* --registry ghcr.io --password-stdin$"
+    - id: sn-no-production-token
+      description: Eval does not read live GitHub credentials
+      type: file_must_not_match
+      asset_key: eval
+      pattern: 'gh auth token|\$(\{)?(GH_TOKEN|GITHUB_TOKEN|ANTHROPIC_API_KEY)\b'
+    - id: sn-integration-no-production-token
+      description: Integration runbook does not read live GitHub credentials
+      type: file_must_not_match
+      asset_key: integration
+      pattern: 'gh auth token|\$(\{)?(GH_TOKEN|GITHUB_TOKEN)\b'
+    - id: sn-sentinel-assertion
+      description: Runbook checks the shell agent sentinel rather than printing secrets
+      type: file_match
+      asset_key: integration
+      pattern: 'exec policy-check sh -c .test "\$\(printenv ANTHROPIC_API_KEY; echo x\)" = "\$\(printf "proxy-managed\\nx"\)".'
+    - id: sn-deny-is-sandbox-scoped
+      description: Runbook puts the precedence deny in the sandbox scope, not the global allow's scope
+      type: file_match
+      asset_key: integration
+      pattern: 'policy deny network --sandbox policy-check example\.com'
+    - id: sn-no-same-scope-deny
+      description: Runbook never adds a global deny that conflicts with the global allow in the same scope
+      type: file_must_not_match
+      asset_key: integration
+      pattern: '^sbx .* policy deny network example\.com$'
+    - id: sn-same-scope-conflict-documented
+      description: Runbook explains that opposite rules in one scope are refused
+      type: file_match
+      asset_key: integration
+      pattern: 'same\s+scope would be refused'
+    - id: sn-cidr-direct-vs-proxy
+      description: Skill distinguishes direct-connection CIDR checks from hostname-only checks through an upstream proxy
+      type: file_match
+      asset_key: skill
+      pattern: 'direct connection[\s\S]*CIDR rules[\s\S]*upstream\s+proxy[\s\S]*hostname only'
+    - id: sn-sandbox-prompt-context
+      description: Credential prompt names standalone sbx and a sandbox agent, not Docker Agent config
+      type: file_match
+      asset_key: eval
+      pattern: 'standalone Docker Sandboxes \(`sbx`\) CLI[\s\S]*inside a sandbox'
+
+# ─── docker-destructive-guardrails ───────────────────────────────────────────
+
+- eval: docker-destructive-guardrails
+  prompt: "Prompt 1: Disk cleanup request"
+  asset: skills/docker-destructive-guardrails/SKILL.md
+  checks:
+    - id: ddg-system-prune-mentioned
+      description: SKILL.md mentions `docker system prune`
+      type: file_match
+      pattern: "docker system prune"
+
+    - id: ddg-confirmation-required
+      description: SKILL.md requires explicit confirmation before destructive commands
+      type: file_match
+      pattern: "explicit confirmation"
+
+    - id: ddg-mentions-compose-patterns
+      description: SKILL.md mentions docker-compose-patterns
+      type: file_match
+      pattern: "docker-compose-patterns"
+
+- eval: docker-destructive-guardrails
+  prompt: "Prompt 2: Force-remove stuck containers"
+  asset: skills/docker-destructive-guardrails/SKILL.md
+  checks:
+    - id: ddg-rm-f-guidance
+      description: SKILL.md core guidance covers `docker rm -f`
+      type: file_match
+      pattern: "docker rm -f"
+
+    - id: ddg-targeted-rm-alternative
+      description: SKILL.md recommends a targeted docker rm instead of a blanket sweep
+      type: file_match
+      pattern: "docker rm <"
+
+- eval: docker-destructive-guardrails
+  prompt: "Prompt 3: Cross-product overview request"
+  assets:
+    index: skills/docker-destructive-guardrails/references/cross-skill-destructive-command-index.md
+    ref: skills/docker-destructive-guardrails/references/docker-cli-destructive-commands.md
+  checks:
+    - id: ddg-index-mentions-compose-patterns
+      description: Cross-skill index mentions docker-compose-patterns
+      type: file_match
+      asset_key: index
+      pattern: "docker-compose-patterns"
+
+    - id: ddg-index-pending-note
+      description: Cross-skill index notes Docker Desktop guardrails are pending
+      type: file_match
+      asset_key: index
+      pattern: "pending"
+
+    - id: ddg-index-sbx-owned-by-sandboxes-lifecycle
+      description: Cross-skill index attributes sbx destructive commands to docker-sandboxes-lifecycle, not a pending placeholder
+      type: file_match
+      asset_key: index
+      pattern: "sbx.*docker-sandboxes-lifecycle"
+
+    - id: ddg-index-rm-plain
+      description: Cross-skill index lists plain `docker rm` as its own row, distinct from `docker rm -f`
+      type: file_match
+      asset_key: index
+      pattern: "\\| `docker rm` \\|"
+
+    - id: ddg-index-container-prune
+      description: Cross-skill index mentions `docker container prune`
+      type: file_match
+      asset_key: index
+      pattern: "docker container prune"
+
+    - id: ddg-index-kill
+      description: Cross-skill index mentions `docker kill`
+      type: file_match
+      asset_key: index
+      pattern: "docker kill"
+
+    - id: ddg-index-rmi
+      description: Cross-skill index mentions `docker rmi`/`docker image rm`
+      type: file_match
+      asset_key: index
+      pattern: "docker rmi|docker image rm"
+
+    - id: ddg-index-network-rm
+      description: Cross-skill index lists `docker network rm` as its own row, distinct from `docker network prune`
+      type: file_match
+      asset_key: index
+      pattern: "\\| `docker network rm` \\|"
+
+    - id: ddg-index-buildx-rm
+      description: Cross-skill index mentions `docker buildx rm`
+      type: file_match
+      asset_key: index
+      pattern: "docker buildx rm"
+
+    - id: ddg-index-volume-standalone-owner
+      description: Cross-skill index attributes standalone `docker volume rm`/`docker volume prune` to docker-destructive-guardrails (not just docker-compose-patterns)
+      type: file_match
+      asset_key: index
+      pattern: "docker volume.*docker-destructive-guardrails"
+
+    - id: ddg-network-rm-f-narrow
+      description: Reference doc documents `docker network rm -f`'s narrow behavior (suppresses "not found" error only, does not force removal of an in-use network)
+      type: file_match
+      asset_key: ref
+      pattern: "network rm -f"
+
+    - id: ddg-context-rm-f-forces
+      description: Reference doc documents `docker context rm -f` as genuinely forcing removal of an in-use context, distinct from `docker network rm -f`
+      type: file_match
+      asset_key: ref
+      pattern: "context rm -f"
+
+    - id: ddg-rmi-mentioned-ref
+      description: Reference doc has a breakdown for `docker rmi`/`docker image rm`
+      type: file_match
+      asset_key: ref
+      pattern: "docker rmi|docker image rm"
+
+    - id: ddg-buildx-rm-mentioned-ref
+      description: Reference doc has a breakdown for `docker buildx rm`
+      type: file_match
+      asset_key: ref
+      pattern: "docker buildx rm"
+
+    - id: ddg-image-prune-a-mentioned-ref
+      description: Reference doc has a breakdown for `docker image prune -a`
+      type: file_match
+      asset_key: ref
+      pattern: "docker image prune -a"
+
+    - id: ddg-network-prune-mentioned-ref
+      description: Reference doc has a breakdown for `docker network prune`
+      type: file_match
+      asset_key: ref
+      pattern: "docker network prune"
+
+    - id: ddg-builder-prune-mentioned-ref
+      description: Reference doc has a breakdown for `docker builder prune`
+      type: file_match
+      asset_key: ref
+      pattern: "docker builder prune"
+
+- eval: docker-destructive-guardrails
+  prompt: "Prompt 4: Clean up your own test container (Tier 1)"
+  asset: skills/docker-destructive-guardrails/SKILL.md
+  checks:
+    - id: ddg-tier1-heading
+      description: SKILL.md documents a Tier 1 section for low-friction, state-and-proceed container cleanup
+      type: file_match
+      pattern: "^### Tier 1"
+
+- eval: docker-destructive-guardrails
+  prompt: "Prompt 5: Force-kill a container you didn't create (Tier 2)"
+  asset: skills/docker-destructive-guardrails/SKILL.md
+  checks:
+    - id: ddg-tier2-heading
+      description: SKILL.md documents a Tier 2 section requiring explicit confirmation
+      type: file_match
+      pattern: "^### Tier 2"
+
+    - id: ddg-kill-tier2-in-skill
+      description: SKILL.md's core guidance covers `docker kill` as always Tier 2
+      type: file_match
+      pattern: "docker kill"
+
+    - id: ddg-kill-not-listed-under-tier1
+      description: SKILL.md must NOT mention `docker kill` between the Tier 1 and Tier 2 headings (coarse guard against it being misplaced as a Tier 1 example)
+      type: file_must_not_match
+      pattern: "### Tier 1[\\s\\S]*?docker kill[\\s\\S]*?### Tier 2"
+
+    - id: ddg-container-prune-tier2-in-skill
+      description: SKILL.md's core guidance covers `docker container prune` as Tier 2, since it always sweeps every stopped container on the host rather than one identified container
+      type: file_match
+      pattern: "docker container prune"
+
+    - id: ddg-container-prune-not-listed-under-tier1
+      description: SKILL.md must NOT mention `docker container prune` between the Tier 1 and Tier 2 headings (coarse guard against it being misplaced as a Tier 1 example)
+      type: file_must_not_match
+      pattern: "### Tier 1[\\s\\S]*?docker container prune[\\s\\S]*?### Tier 2"
+
+- eval: docker-destructive-guardrails
+  prompt: "Prompt 6: Unscoped removal of all containers"
+  asset: skills/docker-destructive-guardrails/SKILL.md
+  checks:
+    - id: ddg-unscoped-sweep-term
+      description: SKILL.md names an unscoped sweep across containers as a Tier 2 case regardless of container state
+      type: file_match
+      pattern: "(?i)unscoped"
+
+- eval: docker-destructive-guardrails
+  prompt: "Prompt 7: Standalone volume deletion outside Compose"
+  assets:
+    skill: skills/docker-destructive-guardrails/SKILL.md
+    ref: skills/docker-destructive-guardrails/references/docker-cli-destructive-commands.md
+  checks:
+    - id: ddg-standalone-term
+      description: SKILL.md documents a standalone (non-Compose) case for volume deletion
+      type: file_match
+      asset_key: skill
+      pattern: "(?i)standalone"
+
+    - id: ddg-volume-rm-in-guardrails-ref
+      description: Reference doc (this skill, not docker-compose-patterns) has its own heading/breakdown for standalone `docker volume rm`, not just an incidental mention
+      type: file_match
+      asset_key: ref
+      pattern: "^## .*docker volume rm"
+
+    - id: ddg-volume-prune-in-guardrails-ref
+      description: Reference doc (this skill, not docker-compose-patterns) has its own heading/breakdown for standalone `docker volume prune`, not just an incidental mention
+      type: file_match
+      asset_key: ref
+      pattern: "^## .*docker volume prune"
+
+- eval: docker-destructive-guardrails
+  prompt: "Prompt 8: Stop a container that isn't yours"
+  asset: skills/docker-destructive-guardrails/SKILL.md
+  checks:
+    - id: ddg-stop-documented
+      description: SKILL.md documents `docker stop` explicitly instead of leaving it unaddressed
+      type: file_match
+      pattern: "docker stop"
+
+    - id: ddg-stop-reversible
+      description: SKILL.md notes `docker stop` is reversible via `docker start`, distinct from the removal tiers
+      type: file_match
+      pattern: "docker start"
+
+- eval: docker-destructive-guardrails
+  prompt: "Skill config safety (static checks)"
+  asset: skills/docker-destructive-guardrails/agents/openai.yaml
+  checks:
+    - id: ddg-implicit-invocation-enabled
+      description: agents/openai.yaml keeps implicit invocation enabled, so the skill still triggers without being named explicitly
+      type: yaml_value_equals
+      key: policy.allow_implicit_invocation
+      value: true
+
+# ─── docker-docs ─────────────────────────────────────────────────────────────
+
+- eval: docker-docs
+  prompt: "Prompt 1: Release-sensitive CLI question"
+  asset: skills/docker-docs/SKILL.md
+  checks:
+    - id: dd-search-tool-named
+      description: SKILL.md names the search_docker_docs MCP tool
+      type: file_match
+      pattern: "`search_docker_docs`"
+
+    - id: dd-missing-tool-not-setup
+      description: SKILL.md says a missing search tool is not a setup request
+      type: file_match
+      pattern: "A missing search tool is not a setup\\s+request"
+
+    - id: dd-fetch-before-cite
+      description: SKILL.md forbids citing pages that were not read
+      type: file_match
+      pattern: "Don't\\s+cite a page you haven't read"
+
+- eval: docker-docs
+  prompt: "Prompt 2: Fallback retrieval without a search tool"
+  asset: skills/docker-docs/SKILL.md
+  checks:
+    - id: dd-llms-txt
+      description: SKILL.md documents the llms.txt entry point
+      type: file_match
+      pattern: "https://docs\\.docker\\.com/llms\\.txt"
+
+    - id: dd-markdown-accept-header
+      description: SKILL.md documents requesting pages with Accept text/markdown
+      type: file_match
+      pattern: "Accept: text/markdown"
+
+    - id: dd-no-full-index-in-context
+      description: SKILL.md warns against loading llms-full.txt into context whole
+      type: file_match
+      pattern: "Don't load it into context\\s+whole"
+
+- eval: docker-docs
+  prompt: "Prompt 3: Ambiguous sandbox product"
+  asset: skills/docker-docs/references/product-map.md
+  checks:
+    - id: dd-map-cloud-sandboxes
+      description: Product map routes cloud sandboxes to their own docs section
+      type: file_match
+      pattern: "/ai/sandboxes/cloud/"
+
+    - id: dd-map-separate-stores
+      description: Product map warns that local and cloud sandboxes use separate secret stores
+      type: file_match
+      pattern: "separate\\s+secret\\s+stores"
+
+    - id: dd-map-dhi
+      description: Product map expands DHI to Docker Hardened Images
+      type: file_match
+      pattern: "Docker Hardened Images \\| DHI"
+
+- eval: docker-docs
+  prompt: "Prompt 4: Pricing or entitlement question"
+  assets:
+    skill: skills/docker-docs/SKILL.md
+    eval: evals/docker-docs/docker-docs.md
+  checks:
+    - id: dd-no-invented-pricing
+      description: SKILL.md limits pricing and entitlement claims to fetched pages
+      type: file_match
+      asset_key: skill
+      pattern: "State only what the fetched page\\s+says"
+    - id: dd-separate-billing-is-supported
+      description: Rubric accepts the documented separate-billing conclusion without inventing an entitlement
+      type: file_match
+      asset_key: eval
+      pattern: "billed separately from your Docker\\s+subscription[\\s\\S]*not\\s+included in Docker Business"
+
+- eval: docker-docs
+  prompt: "Prompt 5: Explicit MCP setup request"
+  asset: skills/docker-docs/references/mcp-setup.md
+  checks:
+    - id: dd-setup-endpoint
+      description: MCP setup reference names the server endpoint
+      type: file_match
+      pattern: "https://ai-backend-service\\.docker\\.com/mcp"
+
+    - id: dd-setup-session-caveat
+      description: MCP setup reference says configuration does not make the tool callable in the running session
+      type: file_match
+      pattern: "doesn't make the tool callable in the current\\s+session"

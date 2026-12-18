@@ -40,7 +40,10 @@ scripts:
         pm.sendRequest({
           url: baseUrl + '/categories',
           method: 'POST',
-          header: { 'Content-Type': 'application/json' },
+          header: {
+            'Content-Type': 'application/json',
+            'Cookie': pm.variables.get('session_cookie') || pm.environment.get('session_cookie')
+          },
           body: {
             mode: 'raw',
             raw: JSON.stringify(cat)

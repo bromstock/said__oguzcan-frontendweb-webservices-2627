@@ -1,4 +1,13 @@
 $kind: http-request
-url: "{{base_url}}/builds"
+name: alle builds
+description: Lijst van de builds van de ingelogde gebruiker (admin ziet alle builds). Ondersteunt paginatie via page en pageSize, en zoeken via search.
+url: '{{base_url}}/builds?page=1&pageSize=10'
 method: GET
+headers:
+  Cookie: '{{session_cookie}}'
+queryParams:
+  - key: page
+    value: '1'
+  - key: pageSize
+    value: '10'
 order: 1000

@@ -1,10 +1,11 @@
 $kind: http-request
 name: voeg component toe aan build
-url: '{{base_url}}/builds/1/components/1'
+description: Voeg een component toe aan een build (201 Created). De body met quantity is optioneel.
+url: '{{base_url}}/builds/:buildId/components/:componentId'
 method: POST
-order: 7000
 headers:
   Content-Type: application/json
+  Cookie: '{{session_cookie}}'
 pathVariables:
   - key: buildId
     value: '1'
@@ -16,3 +17,4 @@ body:
     {
       "quantity": 1
     }
+order: 8000

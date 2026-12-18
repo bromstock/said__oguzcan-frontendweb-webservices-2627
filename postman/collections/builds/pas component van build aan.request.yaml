@@ -1,10 +1,11 @@
 $kind: http-request
 name: pas component van build aan
-url: '{{base_url}}/builds/1/components/1'
+description: Pas de hoeveelheid van een component in een build aan.
+url: '{{base_url}}/builds/:buildId/components/:componentId'
 method: PUT
-order: 8000
 headers:
   Content-Type: application/json
+  Cookie: '{{session_cookie}}'
 pathVariables:
   - key: buildId
     value: '1'
@@ -14,5 +15,6 @@ body:
   type: json
   content: |-
     {
-      "quantity": 3
+      "quantity": 2
     }
+order: 9000

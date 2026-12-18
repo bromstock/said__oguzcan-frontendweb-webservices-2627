@@ -1,0 +1,65 @@
+# Operating system, editors, and local agent state
+.DS_Store
+.idea/
+.claude/settings.local.json
+.sbx/
+.data/
+.skill-evals/
+.eval-judge/
+
+# Environment, credentials, and key material
+.env
+.env.*
+!.env.example
+*.env
+*.key
+*.pem
+*.p12
+*.pfx
+*.secret
+*.secrets
+secrets/
+
+# Databases
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Logs
+*.log
+logs/
+
+# Node dependencies and package manager stores
+node_modules/
+.pnpm-store/
+
+# Python environments and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+
+# Test, coverage, and scan artifacts
+.coverage
+.coverage.*
+coverage/
+coverage.xml
+htmlcov/
+*.sarif
+
+# Temporary files
+.tmp/
+tmp/
+temp/
+*.tmp
+*.swp
+
+# Generated distribution packages (scripts/claude_plugin.sh)
+dist/

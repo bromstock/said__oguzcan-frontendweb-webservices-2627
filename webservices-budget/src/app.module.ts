@@ -9,6 +9,7 @@ import { CategoriesModule } from './categories/categories.module';
 import configuration from './config/configuration';
 import { DrizzleModule } from './drizzle/drizzle.module';
 import { AuthModule } from './auth/auth.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { AuthModule } from './auth/auth.module';
     BuildsModule,
     ComponentsModule,
     CategoriesModule,
+    UsersModule,
   ],
   controllers: [AppController, HealthController],
   providers: [AppService],

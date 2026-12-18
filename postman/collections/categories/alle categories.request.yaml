@@ -1,5 +1,11 @@
 $kind: http-request
 name: alle categories
-url: '{{base_url}}/categories'
+description: Lijst van categorieën (publiek, geen login nodig). Ondersteunt page, pageSize en search.
+url: '{{base_url}}/categories?page=1&pageSize=10'
 method: GET
+queryParams:
+  - key: page
+    value: '1'
+  - key: pageSize
+    value: '10'
 order: 1000

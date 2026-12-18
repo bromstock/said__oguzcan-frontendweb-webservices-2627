@@ -1,21 +1,20 @@
 $kind: http-request
 name: maak build
+description: Maak een build aan (201 Created).
 url: '{{base_url}}/builds'
 method: POST
-order: 3000
 headers:
   Content-Type: application/json
+  Cookie: '{{session_cookie}}'
 body:
   type: json
   content: |-
     {
-      "name": "My Build",
-      "description": "A sample build",
-      "category_ids": [1, 2],
+      "name": "Gaming PC",
+      "description": "Mijn eerste build",
+      "category_ids": [1],
       "components": [
-        {
-          "component_id": 1,
-          "quantity": 2
-        }
+        { "component_id": 1, "quantity": 1 }
       ]
     }
+order: 5000

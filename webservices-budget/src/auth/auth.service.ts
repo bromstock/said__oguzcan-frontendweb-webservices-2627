@@ -3,7 +3,10 @@ import { drizzleAdapter } from '@better-auth/drizzle-adapter';
 import { passkey } from '@better-auth/passkey';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { count, eq } from 'drizzle-orm';
 import { betterAuth, type Auth, type BetterAuthOptions } from 'better-auth';
+import { APIError } from 'better-auth/api';
+import { openAPI } from 'better-auth/plugins/open-api';
 import { twoFactor } from 'better-auth/plugins/two-factor';
 import type { AuthConfig, ServerConfig } from '../config/configuration';
 import { DrizzleService } from '../drizzle/drizzle.service';
@@ -103,6 +106,31 @@ const createAuth = (
     secret: config.secret,
     trustedOrigins,
     user: {
+      deleteUser: {
+        enabled: true,
+        beforeDelete: async (user) => {
+          const [target] = await database
+            .select({ role: users.role })
+            .from(users)
+            .where(eq(users.id, user.id));
+          if (target?.role !== 'admin') {
+            return;
+          }
+
+          const [adminCount] = await database
+            .select({ total: count() })
+            .from(users)
+            .where(eq(users.role, 'admin'));
+          if (adminCount.total <= 1) {
+            throw new APIError('CONFLICT', {
+              message: 'The last administrator cannot be deleted',
+            });
+          }
+        },
+        afterDelete: async (user) => {
+          await database.delete(apikey).where(eq(apikey.referenceId, user.id));
+        },
+      },
       additionalFields: {
         role: {
           type: 'string',
@@ -179,6 +207,7 @@ const createAuth = (
           return bearer?.[1] ?? request.headers.get('x-api-key');
         },
       }),
+      ...(env === 'production' ? [] : [openAPI()]),
     ],
   };
   return betterAuth(options);

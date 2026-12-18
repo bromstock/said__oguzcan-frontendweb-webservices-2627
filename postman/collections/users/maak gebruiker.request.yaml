@@ -1,8 +1,8 @@
 $kind: http-request
 name: registreer gebruiker
+description: Registreer een gebruiker via Better Auth (POST /api/auth/sign-up/email). Vereist een verificatie-e-mail voor je kunt inloggen; de verificatielink wordt in de server-console gelogd. Rate limit - max 3 per minuut. De rol is altijd 'user' (input is niet toegelaten).
 url: '{{base_url}}/auth/sign-up/email'
 method: POST
-order: 1000
 headers:
   Content-Type: application/json
 body:
@@ -13,3 +13,4 @@ body:
       "email": "said@example.com",
       "password": "replace-with-a-strong-password"
     }
+order: 1000

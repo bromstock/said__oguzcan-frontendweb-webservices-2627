@@ -1,8 +1,11 @@
 $kind: http-request
 name: alle components van build
-url: '{{base_url}}/builds/1/components'
+description: Lijst van de components in een build.
+url: '{{base_url}}/builds/:buildId/components'
 method: GET
-order: 6000
+headers:
+  Cookie: '{{session_cookie}}'
 pathVariables:
   - key: buildId
     value: '1'
+order: 3000

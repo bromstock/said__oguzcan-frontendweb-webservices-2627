@@ -1,14 +1,16 @@
 $kind: http-request
 name: maak categorie
+description: Maak een categorie aan (201 Created). Enkel voor admins, sessiecookie vereist.
 url: '{{base_url}}/categories'
 method: POST
-order: 3000
 headers:
   Content-Type: application/json
+  Cookie: '{{session_cookie}}'
 body:
   type: json
   content: |-
     {
-      "name": "GPU",
-      "description": "Graphics Processing Units"
+      "name": "CPU",
+      "description": "Central Processing Units"
     }
+order: 3000
