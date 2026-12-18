@@ -26,7 +26,7 @@ scripts:
           return;
         }
 
-        const categories = res.json();
+        const categories = res.json().items;
         console.log(`📋 ${categories.length} categorieën gevonden. Start seeding...`);
 
         let totalCreated = 0;

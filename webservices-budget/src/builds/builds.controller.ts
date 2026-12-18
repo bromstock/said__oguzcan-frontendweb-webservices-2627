@@ -9,8 +9,11 @@ import {
   ParseIntPipe,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { CreateBuildDto } from './create-build.dto';
+import { BuildQueryDto } from './buildQuery.dto';
+import type { BuildListResponseDto } from './buildListResponse.dto';
 import { UpdateBuildComponentDto } from '../build-components/update-build-component.dto';
 import { BuildsService } from './builds.service';
 import { UpdateBuildDto } from './update-build.dto';
@@ -20,8 +23,10 @@ export class BuildsController {
   constructor(private readonly buildsService: BuildsService) {}
 
   @Get()
-  getBuilds() {
-    return this.buildsService.findAll();
+  getBuilds(
+    @Query() query: BuildQueryDto,
+  ): Promise<BuildListResponseDto> {
+    return this.buildsService.findAll(query);
   }
 
   @Get(':buildId')

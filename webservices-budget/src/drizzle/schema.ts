@@ -1,3 +1,4 @@
+import { defineRelations } from 'drizzle-orm';
 import {
   decimal,
   double,
@@ -78,6 +79,9 @@ export const builds = mysqlTable(
   ],
 );
 
+// voorbeeld van een many-to-many relatie tussen builds en categories
+// waarbij de primary key bestaat uit de combinatie van build_id en category_id
+// ai vervoledigt tektst te snell ;-;
 export const buildCategories = mysqlTable(
   'build_categories',
   {
@@ -123,4 +127,50 @@ export const buildComponents = mysqlTable(
       name: 'build_components_component_id_components_component_id_fk',
     }).onDelete('cascade'),
   ],
+);
+
+export const relations = defineRelations(
+  { users, categories, components, builds, buildCategories, buildComponents },
+  (r) => ({
+    users: {
+      builds: r.many.builds({
+        from: r.users.user_id,
+        to: r.builds.user_id,
+      }),
+    },
+    categories: {
+      components: r.many.components({
+        from: r.categories.category_id,
+        to: r.components.category_id,
+      }),
+    },
+    components: {
+      category: r.one.categories({
+        from: r.components.category_id,
+        to: r.categories.category_id,
+      }),
+    },
+    builds: {
+      user: r.one.users({
+        from: r.builds.user_id,
+        to: r.users.user_id,
+        optional: false,
+      }),
+      categories: r.many.categories({
+        from: r.builds.build_id.through(r.buildCategories.build_id),
+        to: r.categories.category_id.through(r.buildCategories.category_id),
+      }),
+      buildComponents: r.many.buildComponents({
+        from: r.builds.build_id,
+        to: r.buildComponents.build_id,
+      }),
+    },
+    buildComponents: {
+      component: r.one.components({
+        from: r.buildComponents.component_id,
+        to: r.components.component_id,
+        optional: false,
+      }),
+    },
+  }),
 );

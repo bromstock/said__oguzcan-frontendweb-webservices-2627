@@ -1,8 +1,9 @@
 import { Inject, Provider } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { drizzle, MySql2Database } from 'drizzle-orm/mysql2';
+import { drizzle, type MySql2Database } from 'drizzle-orm/mysql2';
 import * as mysql from 'mysql2/promise';
 import type { DatabaseConfig, ServerConfig } from '../config/configuration';
+import { relations } from './schema';
 
 export const DrizzleAsyncProvider = 'DrizzleAsyncProvider';
 
@@ -21,10 +22,11 @@ export const drizzleProvider: Provider = {
         ...databaseConfig,
         connectionLimit: 5,
       }),
+      relations,
     });
   },
 };
 
-export type DatabaseProvider = MySql2Database & {
+export type DatabaseProvider = MySql2Database<typeof relations> & {
   $client: mysql.Pool;
 };

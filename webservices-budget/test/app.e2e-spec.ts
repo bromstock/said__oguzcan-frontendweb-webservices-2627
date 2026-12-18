@@ -76,6 +76,8 @@ describe('AppController (e2e)', () => {
       .post('/api/components')
       .send({
         name: `Example CPU ${testRunId}`,
+        manufacturer: `Brand-${testRunId}`,
+        form_factor: `Socket-${testRunId}`,
         category_id: categoryId,
         price: 250,
       })
@@ -132,9 +134,29 @@ describe('AppController (e2e)', () => {
       .expect(200)
       .expect(({ body }) =>
         expect(
-          body.map((build: { build_id: number }) => build.build_id),
+          body.items.map((build: { build_id: number }) => build.build_id),
         ).toEqual(expect.arrayContaining([buildId, relatedBuildId])),
       );
+    await request(app.getHttpServer())
+      .get('/api/builds')
+      .query({ search: `Another workstation ${testRunId}` })
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.items).toHaveLength(1);
+        expect(body.items[0].build_id).toBe(relatedBuildId);
+      });
+    await request(app.getHttpServer())
+      .get('/api/builds')
+      .query({ search: testRunId, page: 2, pageSize: 1 })
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.page).toBe(2);
+        expect(body.pageSize).toBe(1);
+        expect(body.total).toBe(2);
+        expect(body.totalPages).toBe(2);
+        expect(body.items).toHaveLength(1);
+        expect(body.items[0].build_id).toBe(relatedBuildId);
+      });
     await request(app.getHttpServer())
       .get(`/api/builds/${buildId}`)
       .expect(200)
@@ -156,11 +178,39 @@ describe('AppController (e2e)', () => {
       .expect(200)
       .expect(({ body }) =>
         expect(
-          body.map(
+          body.items.map(
             (component: { component_id: number }) => component.component_id,
           ),
         ).toEqual(expect.arrayContaining([componentId, secondComponentId])),
       );
+    await request(app.getHttpServer())
+      .get('/api/components')
+      .query({ search: `Brand-${testRunId}` })
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.items).toHaveLength(1);
+        expect(body.items[0].component_id).toBe(componentId);
+      });
+    await request(app.getHttpServer())
+      .get('/api/components')
+      .query({ search: `Socket-${testRunId}` })
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.items).toHaveLength(1);
+        expect(body.items[0].component_id).toBe(componentId);
+      });
+    await request(app.getHttpServer())
+      .get('/api/components')
+      .query({ search: testRunId, page: 2, pageSize: 1 })
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.page).toBe(2);
+        expect(body.pageSize).toBe(1);
+        expect(body.total).toBe(2);
+        expect(body.totalPages).toBe(2);
+        expect(body.items).toHaveLength(1);
+        expect(body.items[0].component_id).toBe(secondComponentId);
+      });
     await request(app.getHttpServer())
       .get(`/api/components/${componentId}`)
       .expect(200)
@@ -170,9 +220,35 @@ describe('AppController (e2e)', () => {
       .expect(200)
       .expect(({ body }) =>
         expect(
-          body.map((category: { category_id: number }) => category.category_id),
+          body.items.map(
+            (category: { category_id: number }) => category.category_id,
+          ),
         ).toContain(categoryId),
       );
+    await request(app.getHttpServer())
+      .get('/api/categories')
+      .query({ search: `processor ${testRunId}` })
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.items).toHaveLength(1);
+        expect(body.items[0].category_id).toBe(categoryId);
+        expect(body.items[0].components).toHaveLength(2);
+      });
+    await request(app.getHttpServer())
+      .get('/api/categories')
+      .query({ search: testRunId, page: 2, pageSize: 2 })
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.page).toBe(2);
+        expect(body.pageSize).toBe(2);
+        expect(body.total).toBe(3);
+        expect(body.totalPages).toBe(2);
+        expect(body.items).toHaveLength(1);
+      });
+    await request(app.getHttpServer())
+      .get('/api/categories')
+      .query({ pageSize: 101 })
+      .expect(400);
     await request(app.getHttpServer())
       .get(`/api/categories/${categoryId}/components`)
       .expect(200)

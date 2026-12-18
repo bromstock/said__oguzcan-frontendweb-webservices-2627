@@ -3,36 +3,72 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { count, eq, like, or } from 'drizzle-orm';
 import { CreateComponentDto } from './create-component.dto';
 import { DrizzleService } from '../drizzle/drizzle.service';
 import { categories, components } from '../drizzle/schema';
+import { ComponentListResponseDto } from './componentListResponse.dto';
+import { normalizeSearch, parsePagination } from '../common/pagination';
+import { ComponentQueryDto } from './componentQuery.dto';
 
 @Injectable()
 export class ComponentsService {
   constructor(private readonly database: DrizzleService) {}
 
-  async findAll() {
-    const results = await this.database.db
-      .select({ component: components, category: categories })
+  async findAll(query: ComponentQueryDto): Promise<ComponentListResponseDto> {
+    const search = normalizeSearch(query.search);
+    const pagination = parsePagination(query);
+    const searchPattern = search ? `%${search}%` : undefined;
+    const [items, countRows] = await Promise.all([
+      this.database.db.query.components.findMany({
+      ...(searchPattern
+        ? {
+            where: {
+              OR: [
+                { name: { like: searchPattern } },
+                { manufacturer: { like: searchPattern } },
+                { form_factor: { like: searchPattern } },
+              ],
+            },
+          }
+        : {}),
+      orderBy: { component_id: 'asc' },
+      limit: pagination.pageSize,
+      offset: pagination.offset,
+      with: { category: true },
+      }),
+      this.database.db
+      .select({ total: count() })
       .from(components)
-      .leftJoin(categories, eq(components.category_id, categories.category_id));
-    return results.map(({ component, category }) => ({
-      ...component,
-      category,
-    }));
+      .where(
+        searchPattern
+          ? or(
+              like(components.name, searchPattern),
+              like(components.manufacturer, searchPattern),
+              like(components.form_factor, searchPattern),
+            )
+          : undefined,
+      ),
+    ]);
+    const total = countRows[0].total;
+    return {
+      items,
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+      total,
+      totalPages: Math.ceil(total / pagination.pageSize),
+    };
   }
 
   async findOne(componentId: number) {
-    const [result] = await this.database.db
-      .select({ component: components, category: categories })
-      .from(components)
-      .leftJoin(categories, eq(components.category_id, categories.category_id))
-      .where(eq(components.component_id, componentId));
-    if (!result) {
+    const component = await this.database.db.query.components.findFirst({
+      where: { component_id: { eq: componentId } },
+      with: { category: true },
+    });
+    if (!component) {
       throw new NotFoundException('Component not found');
     }
-    return { ...result.component, category: result.category };
+    return component;
   }
 
   async create(dto: CreateComponentDto) {
@@ -95,24 +131,15 @@ export class ComponentsService {
   }
 
   async findByCategory(categoryId: number) {
-    const [category] = await this.database.db
-      .select({ category_id: categories.category_id })
-      .from(categories)
-      .where(eq(categories.category_id, categoryId));
-    if (!category) {
+    const result = await this.database.db.query.categories.findFirst({
+      where: { category_id: { eq: categoryId } },
+      with: { components: true },
+    });
+    if (!result) {
       throw new NotFoundException('Category not found');
     }
 
-    return this.database.db
-      .select({ component: components, category: categories })
-      .from(components)
-      .leftJoin(categories, eq(components.category_id, categories.category_id))
-      .where(eq(components.category_id, categoryId))
-      .then((results) =>
-        results.map(({ component, category }) => ({
-          ...component,
-          category,
-        })),
-      );
+    const { components: categoryComponents, ...category } = result;
+    return categoryComponents.map((component) => ({ ...component, category }));
   }
 }

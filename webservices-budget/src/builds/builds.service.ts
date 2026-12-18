@@ -3,9 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, count, eq, inArray, like, ne } from 'drizzle-orm';
 import { UpdateBuildComponentDto } from '../build-components/update-build-component.dto';
 import { DrizzleService } from '../drizzle/drizzle.service';
+import { normalizeSearch, parsePagination } from '../common/pagination';
+import type { Pagination } from '../common/pagination';
 import {
   buildCategories,
   buildComponents,
@@ -16,17 +18,36 @@ import {
 } from '../drizzle/schema';
 import { CreateBuildDto } from './create-build.dto';
 import { UpdateBuildDto } from './update-build.dto';
+import { BuildListResponseDto } from './buildListResponse.dto';
+import { BuildQueryDto } from './buildQuery.dto';
 
 @Injectable()
 export class BuildsService {
   constructor(private readonly database: DrizzleService) {}
 
-  findAll() {
-    return this.loadBuilds();
+  async findAll(query: BuildQueryDto): Promise<BuildListResponseDto> {
+    const search = normalizeSearch(query.search);
+    const pagination = parsePagination(query);
+    const searchPattern = search ? `%${search}%` : undefined;
+    const [items, countRows] = await Promise.all([
+      this.loadBuilds(undefined, search, pagination),
+      this.database.db
+        .select({ total: count() })
+        .from(builds)
+        .where(searchPattern ? like(builds.name, searchPattern) : undefined),
+    ]);
+    const total = countRows[0].total;
+    return {
+      items,
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+      total,
+      totalPages: Math.ceil(total / pagination.pageSize),
+    };
   }
 
   async findOne(buildId: number) {
-    const [build] = await this.loadBuilds(undefined, buildId);
+    const [build] = await this.loadBuilds([buildId]);
     if (!build) {
       throw new NotFoundException('Build not found');
     }
@@ -160,14 +181,10 @@ export class BuildsService {
 
   async findComponents(buildId: number) {
     await this.findOne(buildId);
-    const rows = await this.database.db
-      .select({ component: components, quantity: buildComponents.quantity })
-      .from(buildComponents)
-      .innerJoin(
-        components,
-        eq(buildComponents.component_id, components.component_id),
-      )
-      .where(eq(buildComponents.build_id, buildId));
+    const rows = await this.database.db.query.buildComponents.findMany({
+      where: { build_id: { eq: buildId } },
+      with: { component: true },
+    });
     return rows.map(({ component, quantity }) => ({
       ...component,
       quantity,
@@ -234,23 +251,17 @@ export class BuildsService {
           eq(buildComponents.component_id, componentId),
         ),
       );
-    const [updated] = await this.database.db
-      .select({ component: components, quantity: buildComponents.quantity })
-      .from(buildComponents)
-      .innerJoin(
-        components,
-        eq(buildComponents.component_id, components.component_id),
-      )
-      .where(
-        and(
-          eq(buildComponents.build_id, buildId),
-          eq(buildComponents.component_id, componentId),
-        ),
-      );
-    return {
-      ...updated.component,
-      quantity: updated.quantity,
-    };
+    const [updated] = await this.database.db.query.buildComponents.findMany({
+      where: {
+        build_id: { eq: buildId },
+        component_id: { eq: componentId },
+      },
+      with: { component: true },
+    });
+    if (!updated) {
+      throw new NotFoundException('Component not found in this build');
+    }
+    return { ...updated.component, quantity: updated.quantity };
   }
 
   async removeComponent(buildId: number, componentId: number) {
@@ -351,92 +362,55 @@ export class BuildsService {
     }
   }
 
-  private async loadBuilds(buildIds?: number[], exactBuildId?: number) {
+  private async loadBuilds(
+    buildIds?: number[],
+    search = '',
+    pagination?: Pagination,
+  ) {
     if (buildIds?.length === 0) {
       return [];
     }
-    const filters = [];
-    if (buildIds) {
-      filters.push(inArray(builds.build_id, buildIds));
-    }
-    if (exactBuildId !== undefined) {
-      filters.push(eq(builds.build_id, exactBuildId));
-    }
-
-    const buildRows = await this.database.db
-      .select({
-        build: builds,
+    const normalizedSearch = search.trim();
+    const where =
+      buildIds && normalizedSearch
+        ? {
+            AND: [
+              { build_id: { in: buildIds } },
+              { name: { like: `%${normalizedSearch}%` } },
+            ],
+          }
+        : buildIds
+          ? { build_id: { in: buildIds } }
+          : normalizedSearch
+            ? { name: { like: `%${normalizedSearch}%` } }
+            : undefined;
+    const buildRows = await this.database.db.query.builds.findMany({
+      ...(where ? { where } : {}),
+      orderBy: { build_id: 'asc' },
+      ...(pagination
+        ? { limit: pagination.pageSize, offset: pagination.offset }
+        : {}),
+      with: {
         user: {
-          user_id: users.user_id,
-          username: users.username,
-          email: users.email,
+          columns: {
+            user_id: true,
+            username: true,
+            email: true,
+          },
         },
-      })
-      .from(builds)
-      .innerJoin(users, eq(builds.user_id, users.user_id))
-      .innerJoin(buildComponents, eq(builds.build_id, buildComponents.build_id))
-      .where(filters.length > 0 ? and(...filters) : undefined);
+        categories: true,
+        buildComponents: {
+          with: { component: true },
+        },
+      },
+    });
 
-    const uniqueBuilds = new Map<number, (typeof buildRows)[number]>();
-    for (const row of buildRows) {
-      uniqueBuilds.set(row.build.build_id, row);
-    }
-    if (uniqueBuilds.size === 0) {
-      return [];
-    }
-
-    const ids = [...uniqueBuilds.keys()];
-    const entries = await this.database.db
-      .select({
-        build_id: buildComponents.build_id,
-        component: components,
-        quantity: buildComponents.quantity,
-      })
-      .from(buildComponents)
-      .innerJoin(
-        components,
-        eq(buildComponents.component_id, components.component_id),
-      )
-      .where(inArray(buildComponents.build_id, ids));
-    const entriesByBuild = new Map<
-      number,
-      Array<(typeof entries)[number]['component'] & { quantity: number }>
-    >();
-    for (const entry of entries) {
-      const componentsForBuild = entriesByBuild.get(entry.build_id) ?? [];
-      componentsForBuild.push({
-        ...entry.component,
-        quantity: entry.quantity,
-      });
-      entriesByBuild.set(entry.build_id, componentsForBuild);
-    }
-
-    const categoryEntries = await this.database.db
-      .select({
-        build_id: buildCategories.build_id,
-        category: categories,
-      })
-      .from(buildCategories)
-      .innerJoin(
-        categories,
-        eq(buildCategories.category_id, categories.category_id),
-      )
-      .where(inArray(buildCategories.build_id, ids));
-    const categoriesByBuild = new Map<
-      number,
-      Array<(typeof categoryEntries)[number]['category']>
-    >();
-    for (const entry of categoryEntries) {
-      const categoriesForBuild = categoriesByBuild.get(entry.build_id) ?? [];
-      categoriesForBuild.push(entry.category);
-      categoriesByBuild.set(entry.build_id, categoriesForBuild);
-    }
-
-    return [...uniqueBuilds.values()].map(({ build, user }) => ({
+    return buildRows.map(({ buildComponents: entries, ...build }) => ({
       ...build,
-      user,
-      categories: categoriesByBuild.get(build.build_id) ?? [],
-      components: entriesByBuild.get(build.build_id) ?? [],
+      components: entries.map(({ component, quantity }) => ({
+        ...component,
+        quantity,
+      })),
     }));
   }
 }

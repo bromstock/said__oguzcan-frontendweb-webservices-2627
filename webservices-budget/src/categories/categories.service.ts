@@ -4,18 +4,17 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { count, eq, like } from 'drizzle-orm';
 import { CreateCategoryDto } from './create-category.dto';
 import { DrizzleService } from '../drizzle/drizzle.service';
-import { categories, components } from '../drizzle/schema';
+import { categories } from '../drizzle/schema';
+import { CategoryQueryDto } from './categoryQuery.dto';
+import { CategoryListResponseDto } from './categoryListResponse.dto';
+import { normalizeSearch, parsePagination } from '../common/pagination';
 
 @Injectable()
 export class CategoriesService {
   constructor(private readonly database: DrizzleService) {}
-
-  findAll() {
-    return this.database.db.select().from(categories);
-  }
 
   async create(dto: CreateCategoryDto) {
     if (!dto || typeof dto.name !== 'string' || dto.name.trim().length === 0) {
@@ -62,18 +61,47 @@ export class CategoriesService {
   }
 
   async findComponents(categoryId: number) {
-    const [category] = await this.database.db
-      .select()
-      .from(categories)
-      .where(eq(categories.category_id, categoryId));
-    if (!category) {
+    const result = await this.database.db.query.categories.findFirst({
+      where: { category_id: { eq: categoryId } },
+      with: { components: true },
+    });
+    if (!result) {
       throw new NotFoundException('Category not found');
     }
 
-    const results = await this.database.db
-      .select({ component: components })
-      .from(components)
-      .where(eq(components.category_id, categoryId));
-    return results.map(({ component }) => ({ ...component, category }));
+    const { components: categoryComponents, ...category } = result;
+    return categoryComponents.map((component) => ({ ...component, category }));
+  }
+
+  async getAll(query: CategoryQueryDto): Promise<CategoryListResponseDto> {
+    const search = normalizeSearch(query.search);
+    const pagination = parsePagination(query);
+    const searchPattern = search ? `%${search}%` : undefined;
+    const [items, countRows] = await Promise.all([
+      this.database.db.query.categories.findMany({
+        columns: { category_id: true, name: true, description: true },
+        with: { components: true },
+        orderBy: { name: 'desc' },
+        limit: pagination.pageSize,
+        offset: pagination.offset,
+        ...(searchPattern
+          ? { where: { name: { like: searchPattern } } }
+          : {}),
+      }),
+      this.database.db
+        .select({ total: count() })
+        .from(categories)
+        .where(
+          searchPattern ? like(categories.name, searchPattern) : undefined,
+        ),
+    ]);
+    const total = countRows[0].total;
+    return {
+      items,
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+      total,
+      totalPages: Math.ceil(total / pagination.pageSize),
+    };
   }
 }

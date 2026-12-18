@@ -7,17 +7,22 @@ import {
   Param,
   ParseIntPipe,
   Post,
+  Query,
 } from '@nestjs/common';
 import { CreateCategoryDto } from './create-category.dto';
 import { CategoriesService } from './categories.service';
+import { CategoryQueryDto } from './categoryQuery.dto';
+import { CategoryListResponseDto } from './categoryListResponse.dto';
 
 @Controller('categories')
 export class CategoriesController {
   constructor(private readonly categoriesService: CategoriesService) {}
 
   @Get()
-  getCategories() {
-    return this.categoriesService.findAll();
+  getCategories(
+    @Query() query: CategoryQueryDto,
+  ): Promise<CategoryListResponseDto> {
+    return this.categoriesService.getAll(query);
   }
 
   @Get(':categoriesId/components')
