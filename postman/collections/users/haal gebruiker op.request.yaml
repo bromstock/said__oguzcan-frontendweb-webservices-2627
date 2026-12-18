@@ -1,8 +1,7 @@
 $kind: http-request
-name: haal gebruiker op
 description: Haal de huidige sessie en gebruiker op (GET /api/auth/get-session).
-url: '{{base_url}}/auth/get-session'
+url: "{{base_url}}/auth/get-session"
 method: GET
 headers:
-  Cookie: '{{session_cookie}}'
+  Cookie: "{{session_cookie}}"
 order: 3000

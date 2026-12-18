@@ -1,0 +1,19 @@
+$kind: http-request
+name: logout gebruiker
+description: Log uit via Better Auth (POST /api/auth/sign-out). Vereist de sessiecookie. Het script wist de environment variabele session_cookie.
+url: '{{base_url}}/auth/sign-out'
+method: POST
+headers:
+  Content-Type: application/json
+  Cookie: '{{session_cookie}}'
+body:
+  type: json
+  content: '{}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      if (pm.response.code === 200) {
+        pm.environment.set('session_cookie', '');
+      }
+order: 3000
