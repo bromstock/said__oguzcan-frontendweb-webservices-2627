@@ -1,11 +1,15 @@
 {
   "version": "6",
   "dialect": "mysql",
-  "id": "61e32fb0-673a-468a-bee5-2f94f884b848",
+  "id": "57ce65c6-7f92-4266-be94-9d44fc478648",
   "prevIds": [
-    "00000000-0000-0000-0000-000000000000"
+    "cc2dade7-c935-49b5-b590-7fdd0bd1dd44"
   ],
   "ddl": [
+    {
+      "name": "build_categories",
+      "entityType": "tables"
+    },
     {
       "name": "build_components",
       "entityType": "tables"
@@ -25,6 +29,34 @@
     {
       "name": "users",
       "entityType": "tables"
+    },
+    {
+      "table": "build_categories",
+      "name": "build_id",
+      "type": "int",
+      "notNull": true,
+      "autoIncrement": false,
+      "default": null,
+      "onUpdateNow": false,
+      "onUpdateNowFsp": null,
+      "charSet": null,
+      "collation": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "build_categories",
+      "name": "category_id",
+      "type": "int",
+      "notNull": true,
+      "autoIncrement": false,
+      "default": null,
+      "onUpdateNow": false,
+      "onUpdateNowFsp": null,
+      "charSet": null,
+      "collation": null,
+      "generated": null,
+      "entityType": "columns"
     },
     {
       "table": "build_components",
@@ -148,7 +180,7 @@
       "onUpdateNow": false,
       "onUpdateNowFsp": null,
       "charSet": null,
-      "collation": null,
+      "collation": "utf8mb4_0900_as_ci",
       "generated": null,
       "entityType": "columns"
     },
@@ -225,7 +257,7 @@
     {
       "table": "components",
       "name": "tdp_watts",
-      "type": "int",
+      "type": "double",
       "notNull": false,
       "autoIncrement": false,
       "default": null,
@@ -239,7 +271,7 @@
     {
       "table": "components",
       "name": "storage",
-      "type": "int",
+      "type": "double",
       "notNull": false,
       "autoIncrement": false,
       "default": null,
@@ -253,7 +285,7 @@
     {
       "table": "components",
       "name": "ram",
-      "type": "int",
+      "type": "double",
       "notNull": false,
       "autoIncrement": false,
       "default": null,
@@ -267,7 +299,7 @@
     {
       "table": "components",
       "name": "speed",
-      "type": "int",
+      "type": "double",
       "notNull": false,
       "autoIncrement": false,
       "default": null,
@@ -281,7 +313,7 @@
     {
       "table": "components",
       "name": "case_volume",
-      "type": "int",
+      "type": "double",
       "notNull": false,
       "autoIncrement": false,
       "default": null,
@@ -295,7 +327,7 @@
     {
       "table": "components",
       "name": "noise_level_db",
-      "type": "int",
+      "type": "double",
       "notNull": false,
       "autoIncrement": false,
       "default": null,
@@ -419,6 +451,15 @@
       "entityType": "columns"
     },
     {
+      "table": "build_categories",
+      "name": "PRIMARY",
+      "columns": [
+        "build_id",
+        "category_id"
+      ],
+      "entityType": "pks"
+    },
+    {
       "table": "build_components",
       "name": "PRIMARY",
       "columns": [
@@ -458,6 +499,36 @@
         "user_id"
       ],
       "entityType": "pks"
+    },
+    {
+      "table": "build_categories",
+      "name": "build_categories_build_id_builds_build_id_fk",
+      "columns": [
+        "build_id"
+      ],
+      "tableTo": "builds",
+      "columnsTo": [
+        "build_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": true,
+      "entityType": "fks"
+    },
+    {
+      "table": "build_categories",
+      "name": "build_categories_category_id_categories_category_id_fk",
+      "columns": [
+        "category_id"
+      ],
+      "tableTo": "categories",
+      "columnsTo": [
+        "category_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": true,
+      "entityType": "fks"
     },
     {
       "table": "build_components",
@@ -518,6 +589,22 @@
       "onDelete": "SET NULL",
       "nameExplicit": true,
       "entityType": "fks"
+    },
+    {
+      "table": "categories",
+      "name": "categories_name_unique",
+      "columns": [
+        {
+          "value": "name",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "using": null,
+      "algorithm": null,
+      "lock": null,
+      "nameExplicit": true,
+      "entityType": "indexes"
     },
     {
       "table": "users",

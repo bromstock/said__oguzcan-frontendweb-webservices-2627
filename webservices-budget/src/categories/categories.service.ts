@@ -1,16 +1,17 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { CreateCategoryDto } from './create-category.dto';
-import { DatabaseService } from '../database/database.service';
-import { categories, components } from '../database/schema';
+import { DrizzleService } from '../drizzle/drizzle.service';
+import { categories, components } from '../drizzle/schema';
 
 @Injectable()
 export class CategoriesService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(private readonly database: DrizzleService) {}
 
   findAll() {
     return this.database.db.select().from(categories);
@@ -24,10 +25,35 @@ export class CategoriesService {
       throw new BadRequestException('Category description must be a string');
     }
 
-    const [inserted] = await this.database.db
-      .insert(categories)
-      .values(dto)
-      .$returningId();
+    const name = dto.name.trim();
+    const [existing] = await this.database.db
+      .select({ category_id: categories.category_id })
+      .from(categories)
+      .where(eq(categories.name, name));
+    if (existing) {
+      throw new ConflictException('A category with this name already exists');
+    }
+
+    let inserted: { category_id: number };
+    try {
+      [inserted] = await this.database.db
+        .insert(categories)
+        .values({ name, description: dto.description })
+        .$returningId();
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 'ER_DUP_ENTRY'
+      ) {
+        throw new ConflictException(
+          'A category with this name already exists',
+        );
+      }
+      throw error;
+    }
+
     const [category] = await this.database.db
       .select()
       .from(categories)

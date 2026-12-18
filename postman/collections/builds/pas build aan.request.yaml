@@ -13,5 +13,6 @@ body:
   content: |-
     {
       "name": "Updated Build Name",
-      "description": "Updated description"
+      "description": "Updated description",
+      "category_ids": [1, 2]
     }

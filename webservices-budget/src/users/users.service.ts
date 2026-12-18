@@ -1,12 +1,12 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { eq, or } from 'drizzle-orm';
 import { CreateUserDto } from './create-user.dto';
-import { DatabaseService } from '../database/database.service';
-import { users } from '../database/schema';
+import { DrizzleService } from '../drizzle/drizzle.service';
+import { users } from '../drizzle/schema';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(private readonly database: DrizzleService) {}
 
   async create(dto: CreateUserDto) {
     if (

@@ -5,12 +5,12 @@ import {
 } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { CreateComponentDto } from './create-component.dto';
-import { DatabaseService } from '../database/database.service';
-import { categories, components } from '../database/schema';
+import { DrizzleService } from '../drizzle/drizzle.service';
+import { categories, components } from '../drizzle/schema';
 
 @Injectable()
 export class ComponentsService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(private readonly database: DrizzleService) {}
 
   async findAll() {
     const results = await this.database.db

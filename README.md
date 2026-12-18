@@ -24,9 +24,11 @@ Ik verwacht dat volgende software reeds geïnstalleerd is:
 
 ## Front-end
 
+
 ## Opstarten
 
 > Schrijf hier hoe we de applicatie starten (.env bestanden aanmaken, commando's om uit te voeren...)
+
 
 ## Testen
 
@@ -41,6 +43,12 @@ Ik verwacht dat volgende software reeds geïnstalleerd is:
 ## Opstarten
 
 > Schrijf hier hoe we de applicatie starten (.env bestanden aanmaken, commando's om uit te voeren...)
+# deployment
+- Je start de nodige software om docker container uit te voeren (Docker desktop)
+- Vul het env.example bestand in /webservices-builder/env.example in met de nodige mysql database info om te starten en hernoem het naar .env
+- In de terminal voer je het commando "pnpm install --prod --frozen-lockfile" uit in de root van het nestjs project /webservices-budget
+- 
+# development
 
 ## Testen
 

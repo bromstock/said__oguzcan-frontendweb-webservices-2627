@@ -1,5 +1,5 @@
 {
-  "name": "webservices-budget",
+  "name": "webservices-pcbuilder",
   "version": "0.0.1",
   "description": "API voor het samenstellen van desktop computers",
   "author": "Said-Salih Gaytarov <saidsalih.Gaytarov@student.hogent.be>, Oguzcan Celikoz <Oguz.celikoz@student.hogent.be>",
@@ -9,18 +9,19 @@
     "build": "nest build",
     "deploy": "nest deploy",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
-    "start": "nest start",
-    "start:dev": "nest start --watch",
+    "start": "docker compose --env-file .env -f ../docker-compose.yaml up -d --wait db && pnpm run db:migrate &&nest start",
+    "start:dev": "docker compose --env-file .env -f ../docker-compose.yaml up -d --wait db && pnpm run db:migrate && pnpm run db:seed && nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
-    "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:generate": "drizzle-kit generate --config=src/drizzle/drizzle.config.ts",
+    "db:migrate": "drizzle-kit migrate --config=src/drizzle/drizzle.config.ts",
     "lint": "oxlint --type-aware src/ test/",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
     "test:watch": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --watch",
     "test:cov": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --coverage",
     "test:debug": "node --inspect-brk --experimental-vm-modules -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./test/jest-e2e.json"
+    "test:e2e": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./test/jest-e2e.json",
+    "db:seed": "tsx src/drizzle/seed.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

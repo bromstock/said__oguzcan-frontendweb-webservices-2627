@@ -24,11 +24,15 @@ export const users = mysqlTable(
   ],
 );
 
-export const categories = mysqlTable('categories', {
-  category_id: int().autoincrement().primaryKey(),
-  name: varchar({ length: 100 }).notNull(),
-  description: text(),
-});
+export const categories = mysqlTable(
+  'categories',
+  {
+    category_id: int().autoincrement().primaryKey(),
+    name: varchar({ length: 100 }).notNull().collate('utf8mb4_0900_as_ci'),
+    description: text(),
+  },
+  (table) => [uniqueIndex('categories_name_unique').on(table.name)],
+);
 
 export const components = mysqlTable(
   'components',
@@ -71,6 +75,29 @@ export const builds = mysqlTable(
       foreignColumns: [users.user_id],
       name: 'builds_user_id_users_user_id_fk',
     }).onDelete('cascade'),
+  ],
+);
+
+export const buildCategories = mysqlTable(
+  'build_categories',
+  {
+    build_id: int().notNull(),
+    category_id: int().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.build_id, table.category_id],
+    }),
+    foreignKey({
+      columns: [table.build_id],
+      foreignColumns: [builds.build_id],
+      name: 'build_categories_build_id_builds_build_id_fk',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.category_id],
+      foreignColumns: [categories.category_id],
+      name: 'build_categories_category_id_categories_category_id_fk',
+    }),
   ],
 );
 

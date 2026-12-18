@@ -5,20 +5,21 @@ import {
 } from '@nestjs/common';
 import { and, eq, inArray, ne } from 'drizzle-orm';
 import { UpdateBuildComponentDto } from '../build-components/update-build-component.dto';
-import { DatabaseService } from '../database/database.service';
+import { DrizzleService } from '../drizzle/drizzle.service';
 import {
+  buildCategories,
   buildComponents,
   builds,
   categories,
   components,
   users,
-} from '../database/schema';
+} from '../drizzle/schema';
 import { CreateBuildDto } from './create-build.dto';
 import { UpdateBuildDto } from './update-build.dto';
 
 @Injectable()
 export class BuildsService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(private readonly database: DrizzleService) {}
 
   findAll() {
     return this.loadBuilds();
@@ -45,7 +46,8 @@ export class BuildsService {
     if (!Number.isInteger(dto.user_id) || dto.user_id < 1) {
       throw new BadRequestException('A valid user_id is required');
     }
-
+    this.validateCategoryIds(dto.category_ids);
+    // valideer de user_id en categorieën
     const [user] = await this.database.db
       .select({ user_id: users.user_id })
       .from(users)
@@ -53,7 +55,9 @@ export class BuildsService {
     if (!user) {
       throw new BadRequestException('The specified user does not exist');
     }
+    await this.requireCategories(dto.category_ids);
 
+    // valideer de componenten en hun hoeveelheden
     const componentIds = new Set<number>();
     for (const component of dto.components) {
       if (!component || typeof component !== 'object') {
@@ -76,7 +80,7 @@ export class BuildsService {
       }
       componentIds.add(component.component_id);
     }
-
+    // valideer dat de componenten uniek zijn binnen de build
     const buildId = await this.database.db.transaction(async (transaction) => {
       const [inserted] = await transaction
         .insert(builds)
@@ -86,6 +90,12 @@ export class BuildsService {
           user_id: dto.user_id,
         })
         .$returningId();
+      await transaction.insert(buildCategories).values(
+        dto.category_ids.map((category_id) => ({
+          build_id: inserted.build_id,
+          category_id,
+        })),
+      );
       await transaction.insert(buildComponents).values(
         dto.components.map((component) => ({
           build_id: inserted.build_id,
@@ -113,12 +123,32 @@ export class BuildsService {
     if (dto.description !== undefined && typeof dto.description !== 'string') {
       throw new BadRequestException('Build description must be a string');
     }
+    const { category_ids: categoryIds, ...buildFields } = dto;
+    if (categoryIds !== undefined) {
+      this.validateCategoryIds(categoryIds);
+      await this.requireCategories(categoryIds);
+    }
 
-    if (Object.keys(dto).length > 0) {
-      await this.database.db
-        .update(builds)
-        .set(dto)
-        .where(eq(builds.build_id, buildId));
+    if (Object.keys(buildFields).length > 0 || categoryIds !== undefined) {
+      await this.database.db.transaction(async (transaction) => {
+        if (Object.keys(buildFields).length > 0) {
+          await transaction
+            .update(builds)
+            .set(buildFields)
+            .where(eq(builds.build_id, buildId));
+        }
+        if (categoryIds !== undefined) {
+          await transaction
+            .delete(buildCategories)
+            .where(eq(buildCategories.build_id, buildId));
+          await transaction.insert(buildCategories).values(
+            categoryIds.map((category_id) => ({
+              build_id: buildId,
+              category_id,
+            })),
+          );
+        }
+      });
     }
     return this.findOne(buildId);
   }
@@ -247,32 +277,19 @@ export class BuildsService {
   }
 
   async findRelatedBuilds(buildId: number) {
-    await this.findOne(buildId);
-    const buildItems = await this.findComponents(buildId);
-    const categoryIds = [
-      ...new Set(
-        buildItems
-          .map((component) => component.category_id)
-          .filter((categoryId): categoryId is number => categoryId !== null),
-      ),
-    ];
+    const build = await this.findOne(buildId);
+    const categoryIds = build.categories.map(({ category_id }) => category_id);
     if (categoryIds.length === 0) {
       return [];
     }
 
     const related = await this.database.db
-      .selectDistinct({ build_id: builds.build_id })
-      .from(builds)
-      .innerJoin(buildComponents, eq(builds.build_id, buildComponents.build_id))
-      .innerJoin(
-        components,
-        eq(buildComponents.component_id, components.component_id),
-      )
-      .innerJoin(categories, eq(components.category_id, categories.category_id))
+      .selectDistinct({ build_id: buildCategories.build_id })
+      .from(buildCategories)
       .where(
         and(
-          ne(builds.build_id, buildId),
-          inArray(components.category_id, categoryIds),
+          ne(buildCategories.build_id, buildId),
+          inArray(buildCategories.category_id, categoryIds),
         ),
       );
 
@@ -288,6 +305,40 @@ export class BuildsService {
       throw new NotFoundException('Component not found');
     }
     return component;
+  }
+
+  private validateCategoryIds(
+    categoryIds: unknown,
+  ): asserts categoryIds is number[] {
+    if (!Array.isArray(categoryIds) || categoryIds.length === 0) {
+      throw new BadRequestException('A build must have at least one category');
+    }
+    const uniqueIds = new Set<number>();
+    for (const categoryId of categoryIds) {
+      if (!Number.isInteger(categoryId) || categoryId < 1) {
+        throw new BadRequestException(
+          'Each category_id must be a positive integer',
+        );
+      }
+      if (uniqueIds.has(categoryId)) {
+        throw new BadRequestException(
+          'A category can only be included once in a build',
+        );
+      }
+      uniqueIds.add(categoryId);
+    }
+  }
+
+  private async requireCategories(categoryIds: number[]) {
+    const existingCategories = await this.database.db
+      .select({ category_id: categories.category_id })
+      .from(categories)
+      .where(inArray(categories.category_id, categoryIds));
+    if (existingCategories.length !== categoryIds.length) {
+      throw new BadRequestException(
+        'One or more specified categories do not exist',
+      );
+    }
   }
 
   private validateQuantity(quantity: unknown): asserts quantity is number {
@@ -360,9 +411,31 @@ export class BuildsService {
       entriesByBuild.set(entry.build_id, componentsForBuild);
     }
 
+    const categoryEntries = await this.database.db
+      .select({
+        build_id: buildCategories.build_id,
+        category: categories,
+      })
+      .from(buildCategories)
+      .innerJoin(
+        categories,
+        eq(buildCategories.category_id, categories.category_id),
+      )
+      .where(inArray(buildCategories.build_id, ids));
+    const categoriesByBuild = new Map<
+      number,
+      Array<(typeof categoryEntries)[number]['category']>
+    >();
+    for (const entry of categoryEntries) {
+      const categoriesForBuild = categoriesByBuild.get(entry.build_id) ?? [];
+      categoriesForBuild.push(entry.category);
+      categoriesByBuild.set(entry.build_id, categoriesForBuild);
+    }
+
     return [...uniqueBuilds.values()].map(({ build, user }) => ({
       ...build,
       user,
+      categories: categoriesByBuild.get(build.build_id) ?? [],
       components: entriesByBuild.get(build.build_id) ?? [],
     }));
   }

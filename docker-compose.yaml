@@ -1,0 +1,21 @@
+services:
+  db:
+    image: mysql:8.0
+    ports:
+      - '${DB_PORT:-3306}:3306'
+    volumes:
+      - db_data:/var/lib/mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${DB_NAME:-pcbuilder}
+      MYSQL_USER: ${DB_USER:-devusr}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-devpwd}
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost', '--silent']
+      timeout: 30s
+      interval: 30s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  db_data:

@@ -48,7 +48,7 @@
 
 > **Instructie:** Voeg hier een afbeelding van jouw ERD toe en licht de belangrijkste entiteiten en relaties kort toe.
 
-![ERD](https://kroki.io/erd/svg/eNptUMuOwjAMvPsrcibqgV9YvmFP1SoyiYFIea2TgPh7knZTlRUnezyjGdvzKfoUA4XyAwc9emUNBPQEHkO9oC6VieES2auOIkMxST2wlAy5QbwSMHrIiciAxkzqHl1tBiHaBhzdySlzBkNZs03FxtD6gtZBYqsJpMZC18jPHg3z6Q_1pXbEstPeA-avap1psnOvHzWyZuLV9rt1TTsGvS5y8ssmmPMjslE3zLdhvfuP3DLk26d-K4ZiyxNgE4vDNB3FuALenYTs5DJbGXGcJik2_qP8H7sG9Hv2eAS-ADCIpdc=)
+![ERD](https://kroki.io/erd/svg/eNptUMuOwjAMvPsreqbisL-wfMOeqlVkEgOR8ug6Doi_J2k3pUBzscczGY88HKIfY6Agv7DTrVfWQEBP4DHkE2rJTAynyF5VFBnEjOqGIglSgXgmYPSQRiIDGhOpa3S5GIRoC3B0JafMEQwlzXYUG0PpBa2Dka0m6DUKnSPf62oYDv-ohloRU6a1Bwzf2TpTZMdaNzV9TsSz7U_pirYNap3k5KckmNItslEXTJdm_UzSLyvews665x3XwvVF_zIGsXKH8hZ5t9vvv7q2BV69ur6S02yTWSC8ZP381oiNZfOsXuYBxNy4zg==)
 
 [Korte toelichting bij het ERD...]
 

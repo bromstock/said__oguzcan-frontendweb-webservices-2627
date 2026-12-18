@@ -2,7 +2,7 @@
 
 - GET /api/builds: alle builds met minstens één component met de gebruiker die de build toegevoegd heeft
 - GET /api/builds/:buildId : een build met minstens één component en de gebruiker die de build toegevoegd heeft
-- POST /api/builds: build toevoegen met minstens één component
+- POST /api/builds: build toevoegen met minstens één component en minstens één categorie (`category_ids`)
 - PUT /api/builds/:buildId : build aanpassen
 - DELETE /api/builds/:buildId : build verwijderen
 - GET /api/builds/:buildId/components : alle components van een build ophalen
@@ -15,8 +15,6 @@
 - GET /api/categories : alle categorieën opvragen
 - POST /api/categories: een categorie toevoegen
 - GET /api/categories/:categoriesId/components : alle componenten uit dezelfde categorie opvragen
-- GET /api/builds/:buildId/categories : alle builds dat dezelfde categorie hebben van een build.
+- GET /api/builds/:buildId/categories : builds ophalen die minstens één categorie delen met de opgegeven build.
 - POST /api/users: een gebruiker toevoegen
 - GET /api/users/me/builds: user's builds opvragen (nog niet geïmplementeerd; vereist authenticatie)
-
-> De huidige implementatie gebruikt tijdelijke in-memory opslag. Gegevens verdwijnen wanneer de server herstart.

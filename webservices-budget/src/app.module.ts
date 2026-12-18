@@ -1,33 +1,25 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { HealthController } from './health/health.controller';
-import { BuildsController } from './builds/builds.controller';
-import { UsersController } from './users/users.controller';
-import { ComponentsController } from './components/components.controller';
-import { BuildsService } from './builds/builds.service';
-import { CategoriesService } from './categories/categories.service';
-import { UsersService } from './users/users.service';
-import { ComponentsService } from './components/components.service';
-import { CategoriesController } from './categories/categories.controller';
-import { DatabaseModule } from './database/database.module';
+import { BuildsModule } from './builds/builds.module';
+import { UsersModule } from './users/users.module';
+import { ComponentsModule } from './components/components.module';
+import { CategoriesModule } from './categories/categories.module';
+import configuration from './config/configuration';
+import { DrizzleModule } from './drizzle/drizzle.module';
 
 @Module({
-  imports: [DatabaseModule],
-  controllers: [
-    AppController,
-    HealthController,
-    BuildsController,
-    UsersController,
-    ComponentsController,
-    CategoriesController,
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true, load: [configuration] }),
+    DrizzleModule,
+    BuildsModule,
+    UsersModule,
+    ComponentsModule,
+    CategoriesModule,
   ],
-  providers: [
-    AppService,
-    BuildsService,
-    ComponentsService,
-    UsersService,
-    CategoriesService,
-  ],
+  controllers: [AppController, HealthController],
+  providers: [AppService],
 })
 export class AppModule {}

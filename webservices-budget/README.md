@@ -38,18 +38,24 @@ $ pnpm approve-builds
 
 ## Database
 
-The API uses MySQL through Drizzle ORM. Create a MySQL database, copy
-`.env.example` to `.env`, and set `DB_HOST`, `DB_PORT`, `DB_USER`,
-`DB_PASSWORD`, and `DB_NAME`.
+The API uses MySQL through Drizzle ORM. Copy `.env.example` to `.env` before
+starting the project.
 
-Generate and run schema migrations from this directory:
+When run from this directory, `pnpm start:dev` starts the MySQL Docker container,
+waits until it is healthy, applies pending migrations from `migrations/`, seeds the
+database from `src/drizzle/seed.ts` if its categories and components tables are
+empty, then starts NestJS in watch mode. Restarts do not reset existing data.
+
+To generate a migration after changing `src/drizzle/schema.ts`, then apply it
+manually:
 
 ```bash
 pnpm run db:generate
 pnpm run db:migrate
 ```
 
-The application does not create or alter tables at startup.
+`db:generate` creates migration files under `migrations/`; it does not change the
+database. `db:migrate` applies pending generated migrations.
 
 ## Compile and run the project
 

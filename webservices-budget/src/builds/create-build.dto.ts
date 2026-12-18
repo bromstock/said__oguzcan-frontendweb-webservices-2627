@@ -4,5 +4,6 @@ export class CreateBuildDto {
   name: string;
   description?: string;
   user_id: number;
+  category_ids: number[];
   components: Omit<CreateBuildComponentDto, 'build_id'>[];
 }

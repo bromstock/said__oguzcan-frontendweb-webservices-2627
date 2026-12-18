@@ -1,9 +1,9 @@
 {
   "version": "6",
   "dialect": "mysql",
-  "id": "64cc78bb-78c3-4338-a3ff-a23cb2791678",
+  "id": "cc2dade7-c935-49b5-b590-7fdd0bd1dd44",
   "prevIds": [
-    "61e32fb0-673a-468a-bee5-2f94f884b848"
+    "00000000-0000-0000-0000-000000000000"
   ],
   "ddl": [
     {
@@ -125,6 +125,20 @@
       "entityType": "columns"
     },
     {
+      "table": "builds",
+      "name": "category_id",
+      "type": "int",
+      "notNull": true,
+      "autoIncrement": false,
+      "default": null,
+      "onUpdateNow": false,
+      "onUpdateNowFsp": null,
+      "charSet": null,
+      "collation": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "categories",
       "name": "category_id",
       "type": "int",
@@ -148,7 +162,7 @@
       "onUpdateNow": false,
       "onUpdateNowFsp": null,
       "charSet": null,
-      "collation": null,
+      "collation": "utf8mb4_0900_as_ci",
       "generated": null,
       "entityType": "columns"
     },
@@ -505,6 +519,21 @@
       "entityType": "fks"
     },
     {
+      "table": "builds",
+      "name": "builds_category_id_categories_category_id_fk",
+      "columns": [
+        "category_id"
+      ],
+      "tableTo": "categories",
+      "columnsTo": [
+        "category_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": true,
+      "entityType": "fks"
+    },
+    {
       "table": "components",
       "name": "components_category_id_categories_category_id_fk",
       "columns": [
@@ -518,6 +547,22 @@
       "onDelete": "SET NULL",
       "nameExplicit": true,
       "entityType": "fks"
+    },
+    {
+      "table": "categories",
+      "name": "categories_name_unique",
+      "columns": [
+        {
+          "value": "name",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "using": null,
+      "algorithm": null,
+      "lock": null,
+      "nameExplicit": true,
+      "entityType": "indexes"
     },
     {
       "table": "users",
